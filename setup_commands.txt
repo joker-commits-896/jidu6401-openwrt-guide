@@ -194,12 +194,15 @@ E. TWO-STRIKE AUTOMATIC DNS FAILOVER WATCHDOG
 cat << 'EOF' > /usr/bin/dns-watchdog.sh
 #!/bin/sh
 
+# Wait 30s after boot so AdGuard finishes loading filter lists
+sleep 30
+
 while true; do
 	if [ "$(uci -q get dhcp.@dnsmasq[0].port)" = "54" ] && ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
 		if ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1 && sleep 5 && ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1; then
 			logger -t dns-watchdog "AdGuard DNS unresponsive, attempting restart..."
 			/etc/init.d/adguardhome restart
-			sleep 4
+			sleep 8
 			if ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1; then
 				logger -t dns-watchdog "AdGuard still failed; failing over dnsmasq to port 53"
 				/etc/init.d/adguardhome stop
@@ -293,3 +296,70 @@ owut check
 owut upgrade
 
 # Or in LuCI Web UI: System -> Attended Sysupgrade
+
+
+------------------------------------------------------------------------
+H. OPTIONAL: FRONTEND-ONLY OMARCHY LUCI THEME + CUSTOM DOCK
+------------------------------------------------------------------------
+# Source: https://github.com/Kickskii/luci-theme-omarchy-personal
+# Why NOT install.sh / --all / --packages / --doh:
+#   - --doh reworks DNS (dnsmasq :53 -> AdGuard :5353 -> https-dns-proxy), breaking our AdGuard :53 + dns-watchdog stack.
+#   - --packages adds sqm-scripts, usteer, miniupnpd, BBR which conflict with MediaTek HWNAT + WED.
+#   - Plain install.sh adds setup/apps/ cron scripts and writes ucode/template to /usr/share/ucode/template/
+#     instead of OpenWrt 25.12.6's /usr/share/ucode/luci/template/themes/.
+# Installing ONLY the frontend (~7.8 MB total, 0 MB idle RAM) keeps routing/DNS/offload untouched.
+
+# 1. In Windows PowerShell (on PC):
+#   Invoke-WebRequest -Uri "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/refs/heads/master.tar.gz" -OutFile "$HOME\Desktop\omarchy.tar.gz"
+#   scp -O "$HOME\Desktop\omarchy.tar.gz" root@192.168.1.1:/tmp/omarchy.tar.gz
+
+# 2. In router SSH:
+mkdir -p /tmp/omarchy_src && tar -xzf /tmp/omarchy.tar.gz -C /tmp/omarchy_src
+SRC="/tmp/omarchy_src/luci-theme-omarchy-personal-master"
+
+cp -a "$SRC/htdocs/luci-static/." /www/luci-static/
+cp -a "$SRC/ucode/template/themes/." /usr/share/ucode/luci/template/themes/
+cp -a "$SRC/root/etc/uci-defaults/30_luci-theme-omarchy" /etc/uci-defaults/30_luci-theme-omarchy
+
+for d in /www/luci-static /usr/share/ucode/luci/template/themes; do
+	for f in "$d"/omarchy-*; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		[ ! -L "$f" ] && rm -rf "$f" && ln -s omarchy "$f"
+	done
+done
+
+# 3. Patch omarchy-dock.js for JIDU6401 (Overview, Wi-Fi 6, Firewall, Logs, Sysupgrade, AdGuard :8080)
+sed -i "s|:3000/|:8080/|g; s|(:3000)|(:8080)|g" /www/luci-static/resources/omarchy-dock.js
+
+awk '
+/^const DOCK_SPEC = \[/ {
+	print "const DOCK_SPEC = ["
+	print "\t{ id: '\''overview'\'', label: '\''Overview'\'', icon: '\''home'\'', path: '\''admin/status/overview'\'' },"
+	print "\t{ id: '\''wireless'\'', label: '\''Wi-Fi 6'\'', icon: '\''wifi'\'', path: '\''admin/network/wireless'\'' },"
+	print "\t{ id: '\''firewall'\'', label: '\''Firewall'\'', icon: '\''health'\'', path: '\''admin/network/firewall'\'' },"
+	print "\t{ id: '\''logs'\'', label: '\''System Log'\'', icon: '\''speed'\'', path: '\''admin/status/logs'\'' },"
+	print "\t{ id: '\''upgrade'\'', label: '\''Sysupgrade'\'', icon: '\''tailscale'\'', path: '\''admin/system/attendedsysupgrade'\'' },"
+	print "\t{ id: '\''adguard'\'', label: '\''AdGuard :8080'\'', icon: '\''adguard'\'', external: '\''http://'\'' + location.hostname + '\'':8080/'\'' },"
+	skip=1; next
+}
+skip && /\{ sep: true \},/ { skip=0; print; next }
+!skip { print }
+' /www/luci-static/resources/omarchy-dock.js > /tmp/dock.tmp && mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
+
+awk '
+/if \(this\.activeWin && !this\.backdrop\.hidden && this\.activeWin\.dockId === spec\.id\)/ {
+	print "\t\tif (spec.external) { window.open(spec.external, '\''_blank'\'', '\''noopener'\''); return; }"
+}
+{ print }
+' /www/luci-static/resources/omarchy-dock.js > /tmp/dock.tmp && mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
+
+chmod 755 /etc/uci-defaults/30_luci-theme-omarchy
+sh /etc/uci-defaults/30_luci-theme-omarchy
+uci set luci.main.mediaurlbase='/luci-static/omarchy'
+uci commit luci
+
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /tmp/omarchy_src /tmp/omarchy.tar.gz
+/etc/init.d/rpcd restart && /etc/init.d/uhttpd restart
+
+# Instant 1-line revert to stock Bootstrap theme anytime:
+#   uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci && rm -rf /tmp/luci-* && /etc/init.d/uhttpd restart

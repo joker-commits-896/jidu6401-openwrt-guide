@@ -1,6 +1,6 @@
 # JioRouter AX6000 (JIDU6401 / JIDU6J01) — OpenWrt 25.12+ Setup Guide
 
-A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRouter AX6000 (`jiorouter,ax6000-jidu6j01` / MediaTek Filogic 830 `MT7986A`)**, complete with an illustrated 13-page PDF manual and sanitized copy-paste commands.
+A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRouter AX6000 (`jiorouter,ax6000-jidu6j01` / MediaTek Filogic 830 `MT7986A`)**, complete with an illustrated 15-page PDF manual and sanitized copy-paste commands.
 
 ![Cover](cover.jpg)
 
@@ -8,8 +8,9 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
 
 | File | Description |
 | :--- | :--- |
-| [`JIDU6401_OpenWrt_Setup_Guide.pdf`](JIDU6401_OpenWrt_Setup_Guide.pdf) | 13-page illustrated field manual with architecture, LED state, and DNS failover diagrams |
+| [`JIDU6401_OpenWrt_Setup_Guide.pdf`](JIDU6401_OpenWrt_Setup_Guide.pdf) | 15-page illustrated field manual with architecture, LED state, DNS failover diagrams, and live Omarchy UI screenshot |
 | [`setup_commands.txt`](setup_commands.txt) | Sanitized, plain-text copy-paste commands (zero PDF formatting/ligature issues) |
+| [`omarchy_dashboard_clean.png`](omarchy_dashboard_clean.png) | Sanitized live screenshot of the frontend-only Omarchy (Everforest) UI on the JIDU6401 |
 | [`guide.html`](guide.html) | Printable HTML + inline SVG source for the PDF guide |
 | [`cover.jpg`](cover.jpg) | Cover illustration |
 
@@ -31,11 +32,17 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
 - **Network-Wide Ad Blocking & Failover:**
   - **AdGuard Home** (`90 MiB` Go memory cap, `4 MB` cache, `DNSSEC: ON`, `OISD Big` + `HaGeZi Pop-Up Ads`, `24h` logs)
   - `fw4` Port `53` DNS Hijack + Port `853` DoT Block (catches hardcoded `8.8.8.8` and Android Private DNS)
-  - **Two-Strike `dns-watchdog`:** Tests `127.0.0.1:53` twice (5s apart) while WAN is up; restarts AdGuard or fails over `dnsmasq` back to port `53` so household internet never drops
+  - **Two-Strike `dns-watchdog`:** Waits `30s` on boot for blocklist loading, then tests `127.0.0.1:53` twice (5s apart) while WAN is up; restarts AdGuard (+`8s` grace) or fails over `dnsmasq` back to port `53` so household internet never drops
   - **Observed:** `95%` DNS adblock test score (pair with Firefox + uBlock Origin or Brave for cosmetic/same-domain ads)
 - **Remote VPN & 5G Ad-Blocking (`Tailscale`):**
   - Works seamlessly behind ISP **IPv4 CGNAT** + IPv6 (`GOMEMLIMIT=50MiB` persisted via `/etc/rc.local`)
   - Exit Node + `192.168.1.0/24` subnet + AdGuard DNS on 5G (`~328 MB` RAM available out of 512 MB)
+- **Optional LuCI Ricing ([`luci-theme-omarchy-personal`](https://github.com/Kickskii/luci-theme-omarchy-personal)):**
+  - **Why we did NOT run the repo's `install.sh` / `--all` / `--packages` / `--doh`:**
+    - `--doh` reworks the DNS stack (`dnsmasq :53` → `AdGuard :5353` → `https-dns-proxy`), breaking our `AdGuard :53` + `dnsmasq :54` + `dns-watchdog` failover architecture.
+    - `--packages` installs `sqm-scripts`, `miniupnpd-nftables`, `usteer`, and `kmod-tcp-bbr`, conflicting with MediaTek HWNAT + WED (already hitting `114 Mbps` and Bufferbloat `A / A+`).
+    - Plain `install.sh` also adds extra `setup/apps/` cron scripts and copies templates to `/usr/share/ucode/template/`, whereas OpenWrt 25.12.6 on this board uses `/usr/share/ucode/luci/template/themes/`.
+  - Instead, `setup_commands.txt` (Section H) extracts **only the frontend theme** (`~7.8 MB` total, `0 MB` idle router RAM), preserves Linux symlinks, customizes `omarchy-dock.js` for `Overview`, `Wi-Fi 6`, `Firewall`, `System Log`, `Attended Sysupgrade`, and `AdGuard :8080`, and provides a 1-line instant revert to Bootstrap.
 - **Zero-Reinstall Upgrades:** Uses OpenWrt **Attended Sysupgrade** (`owut check && owut upgrade` or LuCI **System → Attended Sysupgrade**) to keep `adguardhome`, `tailscale`, and scripts intact across firmware updates.
 
 ---
