@@ -653,7 +653,7 @@
     <li><strong>Installed (Frontend Only · 7.8 MB flash, 0 MB idle RAM):</strong> Copied <code>htdocs/luci-static/</code>, <code>ucode/template/themes/</code> (into OpenWrt 25.12.6's actual <code>/usr/share/ucode/luci/template/themes/</code> path), and <code>30_luci-theme-omarchy</code>; preserved Linux symlinks; patched <code>omarchy-dock.js</code> to open <code>Overview</code>, <code>Wi-Fi 6</code>, <code>Firewall</code>, <code>System Log</code>, <code>Sysupgrade</code>, and <code>AdGuard :8080</code>.</li>
     <li><strong>Skipped <code>--doh</code>:</strong> Rewires DNS to <code>dnsmasq :53 &rarr; AdGuard :5353 &rarr; https-dns-proxy :5053/:5054</code>, which breaks our <code>AdGuard :53</code> + <code>dnsmasq :54</code> + <code>dns-watchdog</code> failover design.</li>
     <li><strong>Skipped <code>--packages</code> &amp; <code>--bbr</code>:</strong> Installs <code>sqm-scripts</code>, <code>miniupnpd-nftables</code>, <code>usteer</code>, and <code>kmod-tcp-bbr</code>—unnecessary and conflicting on a router already hitting 114 Mbps and Bufferbloat A / A+ with HWNAT + WED.</li>
-    <li><strong>Skipped <code>install.sh</code> &amp; <code>setup/apps/</code>:</strong> Avoids extra cron jobs (<code>health.sh</code>, <code>guestwifi.sh</code>) and incorrect <code>/usr/share/ucode/template/</code> paths. <em>(Quick Settings toggles for missing backends show <code>...</code>; revert to Bootstrap anytime in 1 command.)</em></li>
+    <li><strong>Skipped <code>install.sh</code> &amp; <code>setup/apps/</code>:</strong> Avoids extra cron jobs (<code>health.sh</code>, <code>guestwifi.sh</code>) and incorrect <code>/usr/share/ucode/template/</code> paths. <em>(Quick Settings toggles for missing backends show <code>...</code>; see Section 8H to wire only the isolated Guest Wi-Fi toggle, or revert to Bootstrap anytime in 1 command.)</em></li>
   </ul>
 </div>
 
@@ -680,6 +680,7 @@
     <tr><td><strong>Check free space &amp; RAM</strong></td><td><code>df -h /overlay &amp;&amp; free -m</code></td></tr>
     <tr><td><strong>Unblock a broken app/site</strong></td><td>Open <code>http://192.168.1.1:8080</code> &rarr; <strong>Query Log</strong> &rarr; click <strong>Unblock</strong> on the blocked domain.</td></tr>
     <tr><td><strong>Rename Wi-Fi SSID / Password</strong></td><td>Open <code>http://192.168.1.1</code> &rarr; <strong>Network &rarr; Wireless</strong> &rarr; Edit <code>OpenWrt 2.4</code> / <code>OpenWrt 5</code>.</td></tr>
+    <tr><td><strong>Toggle / Rotate Guest Wi-Fi</strong></td><td>Omarchy Quick Panel &rarr; <strong>Guest Wi-Fi</strong> (Section 8H), or <code>uci set wireless.guest_radio0.key='NewPass' &amp;&amp; uci commit wireless &amp;&amp; wifi reload</code></td></tr>
     <tr><td><strong>Save / Restore Full Backup</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Backup / Flash Firmware</strong> (keep <code>Factory_mtd2.bin</code> safe too).</td></tr>
     <tr><td><strong>Upgrade OpenWrt (No Reinstall)</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Attended Sysupgrade</strong> or run <code>owut check &amp;&amp; owut upgrade</code> in SSH.</td></tr>
     <tr><td><strong>Revert Omarchy UI to Stock</strong></td><td><code>uci set luci.main.mediaurlbase='/luci-static/bootstrap' &amp;&amp; uci commit luci &amp;&amp; rm -rf /tmp/luci-* &amp;&amp; /etc/init.d/uhttpd restart</code></td></tr>
@@ -1016,8 +1017,136 @@ uci commit luci
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /tmp/omarchy_src /tmp/omarchy.tar.gz
 /etc/init.d/rpcd restart &amp;&amp; /etc/init.d/uhttpd restart</pre>
 
+<div class="page-break"></div>
+<h3>H. Optional: Isolated Guest Wi-Fi (192.168.10.0/24) + QR + Omarchy Toggle</h3>
+<p>Gives guests Internet + AdGuard ad-blocking on an isolated <code>192.168.10.0/24</code> subnet (IPv6 disabled, <code>isolate='1'</code>, zero access to <code>192.168.1.0/24</code>, LuCI, AdGuard UI, or SSH) without sharing your main Wi-Fi password.</p>
+<p style="page-break-after: avoid;"><strong>1. Isolated guest bridge, DHCP pool, locked-down firewall &amp; 2.4 GHz SSID:</strong></p>
+<pre style="font-size: 6.7pt; line-height: 1.15; padding: 5px 10px;">uci -q del network.br_guest
+uci set network.br_guest='device'
+uci set network.br_guest.type='bridge'
+uci set network.br_guest.name='br-guest'
+uci set network.br_guest.bridge_empty='1'
+uci -q del network.guest
+uci set network.guest='interface'
+uci set network.guest.proto='static'
+uci set network.guest.device='br-guest'
+uci set network.guest.ipaddr='192.168.10.1'
+uci set network.guest.netmask='255.255.255.0'
+uci commit network
+uci -q del dhcp.guest
+uci set dhcp.guest='dhcp'
+uci set dhcp.guest.interface='guest'
+uci set dhcp.guest.start='100'
+uci set dhcp.guest.limit='100'
+uci set dhcp.guest.leasetime='4h'
+uci set dhcp.guest.ra='disabled'
+uci set dhcp.guest.dhcpv6='disabled'
+uci add_list dhcp.guest.dhcp_option='6,192.168.1.1'
+uci commit dhcp
+uci -q del firewall.guest_zone
+uci set firewall.guest_zone='zone'
+uci set firewall.guest_zone.name='guest'
+uci add_list firewall.guest_zone.network='guest'
+uci set firewall.guest_zone.input='REJECT'
+uci set firewall.guest_zone.output='ACCEPT'
+uci set firewall.guest_zone.forward='REJECT'
+uci -q del firewall.guest_wan
+uci set firewall.guest_wan='forwarding'
+uci set firewall.guest_wan.src='guest'
+uci set firewall.guest_wan.dest='wan'
+uci -q del firewall.guest_dhcp
+uci set firewall.guest_dhcp='rule'
+uci set firewall.guest_dhcp.name='Allow-Guest-DHCP'
+uci set firewall.guest_dhcp.src='guest'
+uci set firewall.guest_dhcp.proto='udp'
+uci set firewall.guest_dhcp.dest_port='67'
+uci set firewall.guest_dhcp.target='ACCEPT'
+uci -q del firewall.guest_dns
+uci set firewall.guest_dns='rule'
+uci set firewall.guest_dns.name='Allow-Guest-DNS'
+uci set firewall.guest_dns.src='guest'
+uci set firewall.guest_dns.proto='tcp udp'
+uci set firewall.guest_dns.dest_port='53'
+uci set firewall.guest_dns.target='ACCEPT'
+uci -q del firewall.guest_dns_int
+uci set firewall.guest_dns_int='redirect'
+uci set firewall.guest_dns_int.name='Intercept-Guest-DNS'
+uci set firewall.guest_dns_int.family='any'
+uci set firewall.guest_dns_int.proto='tcp udp'
+uci set firewall.guest_dns_int.src='guest'
+uci set firewall.guest_dns_int.src_dport='53'
+uci set firewall.guest_dns_int.dest_ip='192.168.1.1'
+uci set firewall.guest_dns_int.dest_port='53'
+uci set firewall.guest_dns_int.target='DNAT'
+uci -q del firewall.guest_dot
+uci set firewall.guest_dot='rule'
+uci set firewall.guest_dot.name='Deny-Guest-DoT'
+uci set firewall.guest_dot.src='guest'
+uci set firewall.guest_dot.dest='wan'
+uci set firewall.guest_dot.proto='tcp udp'
+uci set firewall.guest_dot.dest_port='853'
+uci set firewall.guest_dot.target='REJECT'
+uci commit firewall
+# Replace 'YourGuestPassword' with your own >=8 char throwaway guest passphrase
+uci -q del wireless.guest_radio0
+uci set wireless.guest_radio0='wifi-iface'
+uci set wireless.guest_radio0.device='radio0'
+uci set wireless.guest_radio0.network='guest'
+uci set wireless.guest_radio0.mode='ap'
+uci set wireless.guest_radio0.ssid='OpenWrt Guest'
+uci set wireless.guest_radio0.encryption='psk2'
+uci set wireless.guest_radio0.key='YourGuestPassword'
+uci set wireless.guest_radio0.isolate='1'
+uci set wireless.guest_radio0.disabled='0'
+uci commit wireless
+/etc/init.d/network reload &amp;&amp; /etc/init.d/dnsmasq restart &amp;&amp; service firewall restart &amp;&amp; wifi reload</pre>
+
+<div class="page-break"></div>
+<p style="page-break-after: avoid;"><strong>2. Keep <code>phy0-ap1</code> in <code>flowtable ft</code> + Wire Omarchy Quick Panel "Guest Wi-Fi" tile (cron-free):</strong></p>
+<pre style="font-size: 7.3pt; line-height: 1.26; padding: 7px 10px;"># Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working after toggles/reboots)
+cat &lt;&lt; 'EOF' &gt; /etc/hotplug.d/net/99-guest-fw4
+[ "$ACTION" = "add" ] &amp;&amp; [ "$INTERFACE" = "phy0-ap1" ] &amp;&amp; (sleep 2; /etc/init.d/firewall reload) &gt;/dev/null 2&gt;&amp;1 &amp;
+EOF
+chmod 644 /etc/hotplug.d/net/99-guest-fw4
+grep -q "/etc/hotplug.d/net/99-guest-fw4" /etc/sysupgrade.conf || echo "/etc/hotplug.d/net/99-guest-fw4" &gt;&gt; /etc/sysupgrade.conf
+
+mkdir -p /usr/libexec/rpcd
+cat &lt;&lt; 'EOF' &gt; /usr/libexec/rpcd/guestwifi
+#!/bin/sh
+st(){ [ "$(uci -q get wireless.guest_radio0.disabled)" = "0" ] &amp;&amp; echo '{"on":true}' || echo '{"on":false}'; }
+case "$1" in
+list) echo '{"status":{},"power":{"on":true}}' ;;
+call)
+if [ "$2" = "status" ]; then st
+elif [ "$2" = "power" ]; then
+read -r inp
+if printf '%s' "$inp" | grep -Eq '"on":[[:space:]]*(true|1)'; then uci set wireless.guest_radio0.disabled='0'; else uci set wireless.guest_radio0.disabled='1'; fi
+uci commit wireless
+wifi reload &gt;/dev/null 2&gt;&amp;1
+st
+fi ;;
+esac
+EOF
+chmod 755 /usr/libexec/rpcd/guestwifi
+
+cat &lt;&lt; 'EOF' &gt; /usr/share/rpcd/acl.d/luci-guestwifi.json
+{"luci-guestwifi":{"description":"Allow toggling isolated Guest Wi-Fi from Omarchy Quick Panel","read":{"ubus":{"guestwifi":["status"]}},"write":{"ubus":{"guestwifi":["power"]}}}}
+EOF
+
+grep -q "/usr/libexec/rpcd/guestwifi" /etc/sysupgrade.conf || echo "/usr/libexec/rpcd/guestwifi" &gt;&gt; /etc/sysupgrade.conf
+grep -q "/usr/share/rpcd/acl.d/luci-guestwifi.json" /etc/sysupgrade.conf || echo "/usr/share/rpcd/acl.d/luci-guestwifi.json" &gt;&gt; /etc/sysupgrade.conf
+
+/etc/init.d/rpcd restart
+sleep 1
+ubus call guestwifi status
+
+# QR Code Sharing &amp; Quick Management:
+#   - Join 'OpenWrt Guest' once on your phone -&gt; Wi-Fi Settings -&gt; Share / QR Code -&gt; screenshot/print for guests.
+#   - Rotate guest password anytime:  uci set wireless.guest_radio0.key='NewGuestPass' &amp;&amp; uci commit wireless &amp;&amp; wifi reload
+#   - Disable/Enable in SSH:          uci set wireless.guest_radio0.disabled='1' &amp;&amp; uci commit wireless &amp;&amp; wifi reload</pre>
+
 <div class="callout green">
-  <strong>Final Verified State:</strong> With <code>sae-mixed</code> Wi-Fi encryption, balanced <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), tightened UDP stream timeouts (<code>30s / 60s</code>), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale with <code>/etc/rc.local</code> persistence), 4 MB DNS cache, two-strike <code>dns-watchdog</code> (with 30s boot grace), and optional frontend-only Omarchy LuCI rice, the router retains full Hardware Offloading and WED while keeping <strong>~328 MB</strong> of available RAM.
+  <strong>Final Verified State:</strong> With <code>sae-mixed</code> Wi-Fi encryption, balanced <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), tightened UDP stream timeouts (<code>30s / 60s</code>), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale with <code>/etc/rc.local</code> persistence), 4 MB DNS cache, two-strike <code>dns-watchdog</code> (with 30s boot grace), optional frontend-only Omarchy LuCI rice, and optional isolated <code>192.168.10.0/24</code> Guest Wi-Fi, the router retains full Hardware Offloading and WED while keeping <strong>~328 MB</strong> of available RAM.
 </div>
 
 </body>
