@@ -1,0 +1,295 @@
+========================================================================
+JioRouter AX6000 (JIDU6401 / JIDU6J01) - OpenWrt 25.12.6 Setup Commands
+Hardened, Offloaded & Memory-Tuned (Sanitized Plain-Text Reference)
+========================================================================
+
+------------------------------------------------------------------------
+A. SECURITY AUDIT & FACTORY PARTITION BACKUP
+------------------------------------------------------------------------
+# In router SSH (ssh root@192.168.1.1)
+passwd
+ls -la /etc/dropbear/
+cat /etc/rc.local
+cat /proc/mtd
+dd if=/dev/mtd2ro of=/tmp/Factory_mtd2.bin
+
+# On PC (outside SSH), copy backup to Desktop, then remove /tmp copy in SSH:
+# scp -O root@192.168.1.1:/tmp/Factory_mtd2.bin "$HOME\Desktop\Factory_mtd2.bin"
+rm /tmp/Factory_mtd2.bin
+
+
+------------------------------------------------------------------------
+B. CUSTOM GREEN / YELLOW / RED STATUS LED
+------------------------------------------------------------------------
+# 1. Create the monitoring script (/usr/bin/net-led.sh)
+cat << 'EOF' > /usr/bin/net-led.sh
+#!/bin/sh
+
+RED="/sys/class/leds/red:status"
+GREEN="/sys/class/leds/green:status"
+BLUE="/sys/class/leds/blue:status"
+
+set_led() {
+	echo none > "$1/trigger" 2>/dev/null
+	if [ "$2" = "on" ]; then
+		cat "$1/max_brightness" > "$1/brightness"
+	else
+		echo 0 > "$1/brightness"
+	fi
+}
+
+set_led "$BLUE" off
+state=""
+fails=0
+
+while true; do
+	if ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1 || ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1; then
+		fails=0
+		if [ "$state" != "green" ]; then
+			set_led "$RED" off
+			set_led "$GREEN" on
+			state="green"
+		fi
+	else
+		fails=$((fails + 1))
+		if ip route 2>/dev/null | grep -q '^default'; then
+			if [ "$state" != "yellow" ]; then
+				if [ -z "$state" ] || [ "$fails" -ge 2 ]; then
+					set_led "$RED" on
+					set_led "$GREEN" on
+					state="yellow"
+				fi
+			fi
+		else
+			if [ "$state" != "red" ]; then
+				set_led "$GREEN" off
+				set_led "$RED" on
+				state="red"
+			fi
+		fi
+	fi
+	sleep 5
+done
+EOF
+chmod +x /usr/bin/net-led.sh
+
+# 2. Create auto-start service & preserve across upgrades
+cat << 'EOF' > /etc/init.d/net-led
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/bin/net-led.sh
+	procd_set_param respawn
+	procd_close_instance
+}
+EOF
+chmod +x /etc/init.d/net-led
+/etc/init.d/net-led enable
+/etc/init.d/net-led start
+
+grep -q "/usr/bin/net-led.sh" /etc/sysupgrade.conf || echo "/usr/bin/net-led.sh" >> /etc/sysupgrade.conf
+grep -q "/etc/init.d/net-led" /etc/sysupgrade.conf || echo "/etc/init.d/net-led" >> /etc/sysupgrade.conf
+
+
+------------------------------------------------------------------------
+C. HARDWARE OFFLOADING, WED, PACKET STEERING, WI-FI 6 & KERNEL TUNING
+------------------------------------------------------------------------
+# Replace 'IN' with your 2-letter country code if outside India
+uci set firewall.@defaults[0].flow_offloading='1'
+uci set firewall.@defaults[0].flow_offloading_hw='1'
+uci commit firewall
+
+grep -q "wed_enable=Y" /etc/modules.conf || echo "options mt7915e wed_enable=Y" >> /etc/modules.conf
+
+uci set network.globals.packet_steering='1'
+uci set network.wan.peerdns='0'
+uci delete network.wan.dns 2>/dev/null
+uci add_list network.wan.dns='1.1.1.1'
+uci add_list network.wan.dns='1.0.0.1'
+uci set network.wan6.peerdns='0'
+uci delete network.wan6.dns 2>/dev/null
+uci add_list network.wan6.dns='2606:4700:4700::1111'
+uci add_list network.wan6.dns='2606:4700:4700::1001'
+uci commit network
+
+uci set wireless.radio0.country='IN'
+uci set wireless.radio0.channel='1'
+uci set wireless.radio0.htmode='HE20'
+uci set wireless.default_radio0.encryption='sae-mixed'
+uci set wireless.default_radio0.ocv='0'
+uci set wireless.radio1.country='IN'
+uci set wireless.radio1.channel='149'
+uci set wireless.radio1.htmode='HE80'
+uci set wireless.default_radio1.encryption='sae-mixed'
+uci commit wireless
+
+grep -q "vm.min_free_kbytes=16384" /etc/sysctl.conf || cat << 'EOF' >> /etc/sysctl.conf
+vm.min_free_kbytes=16384
+net.netfilter.nf_conntrack_udp_timeout=30
+net.netfilter.nf_conntrack_udp_timeout_stream=60
+EOF
+sysctl -p
+reboot
+
+
+------------------------------------------------------------------------
+D. ADGUARD HOME (MEMORY-CAPPED) + PORT 53 HIJACK + PORT 853 DOT BLOCK
+------------------------------------------------------------------------
+# Step 1: Install AdGuard Home, cap Go memory to 90 MiB, disable duplicate dnsmasq cache
+apk update
+apk add adguardhome
+
+uci set dhcp.@dnsmasq[0].port='54'
+uci set dhcp.@dnsmasq[0].cachesize='0'
+uci commit dhcp
+/etc/init.d/dnsmasq restart
+
+uci set adguardhome.config.memlimit='94371840'
+uci commit adguardhome
+/etc/init.d/adguardhome enable
+/etc/init.d/adguardhome start
+
+# Step 2: Open http://192.168.1.1:3000 in browser:
+#   - Admin Web UI: All interfaces, Port 8080 | DNS Server: All interfaces, Port 53
+#   - Settings -> DNS settings:
+#       Upstream mode: Parallel requests
+#       Upstreams: [/lan/]127.0.0.1:54, 1.1.1.1, https://dns.cloudflare.com/dns-query, https://dns.quad9.net/dns-query
+#       Bootstrap: 1.1.1.1, 9.9.9.9
+#       Private reverse DNS: 127.0.0.1:54 (enabled)
+#       Rate limit: 0 | DNSSEC: ON | Cache: 4194304 bytes (4 MB) | Optimistic caching: OFF
+#   - Settings -> General settings: Query logs 24h | Statistics 7d
+#   - Filters -> DNS blocklists:
+#       Enable OISD Big + custom list https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/popupads.txt
+
+# Step 3: Enforce DNS interception (run AFTER completing Step 2)
+uci -q del firewall.dns_int
+uci set firewall.dns_int="redirect"
+uci set firewall.dns_int.name="Intercept-DNS"
+uci set firewall.dns_int.family="any"
+uci set firewall.dns_int.proto="tcp udp"
+uci set firewall.dns_int.src="lan"
+uci set firewall.dns_int.src_dport="53"
+uci set firewall.dns_int.target="DNAT"
+
+uci -q del firewall.dot_fwd
+uci set firewall.dot_fwd="rule"
+uci set firewall.dot_fwd.name="Deny-DoT"
+uci set firewall.dot_fwd.proto="tcp udp"
+uci set firewall.dot_fwd.src="lan"
+uci set firewall.dot_fwd.dest="wan"
+uci set firewall.dot_fwd.dest_port="853"
+uci set firewall.dot_fwd.target="REJECT"
+
+uci commit firewall
+service firewall restart
+
+
+------------------------------------------------------------------------
+E. TWO-STRIKE AUTOMATIC DNS FAILOVER WATCHDOG
+------------------------------------------------------------------------
+cat << 'EOF' > /usr/bin/dns-watchdog.sh
+#!/bin/sh
+
+while true; do
+	if [ "$(uci -q get dhcp.@dnsmasq[0].port)" = "54" ] && ping -c 1 -W 2 1.1.1.1 >/dev/null 2>&1; then
+		if ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1 && sleep 5 && ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1; then
+			logger -t dns-watchdog "AdGuard DNS unresponsive, attempting restart..."
+			/etc/init.d/adguardhome restart
+			sleep 4
+			if ! nslookup one.one.one.one 127.0.0.1 >/dev/null 2>&1; then
+				logger -t dns-watchdog "AdGuard still failed; failing over dnsmasq to port 53"
+				/etc/init.d/adguardhome stop
+				uci set dhcp.@dnsmasq[0].port='53'
+				uci commit dhcp
+				/etc/init.d/dnsmasq restart
+			fi
+		fi
+	fi
+	sleep 15
+done
+EOF
+chmod +x /usr/bin/dns-watchdog.sh
+
+cat << 'EOF' > /etc/init.d/dns-watchdog
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/bin/dns-watchdog.sh
+	procd_set_param respawn
+	procd_close_instance
+}
+EOF
+chmod +x /etc/init.d/dns-watchdog
+/etc/init.d/dns-watchdog enable
+/etc/init.d/dns-watchdog start
+
+grep -q "/usr/bin/dns-watchdog.sh" /etc/sysupgrade.conf || echo "/usr/bin/dns-watchdog.sh" >> /etc/sysupgrade.conf
+grep -q "/etc/init.d/dns-watchdog" /etc/sysupgrade.conf || echo "/etc/init.d/dns-watchdog" >> /etc/sysupgrade.conf
+
+# Check if failover ever triggered:
+#   logread | grep dns-watchdog
+# Restore AdGuard after fixing it:
+#   uci set dhcp.@dnsmasq[0].port='54' && uci commit dhcp && /etc/init.d/dnsmasq restart && /etc/init.d/adguardhome start
+
+
+------------------------------------------------------------------------
+F. TAILSCALE VPN (MEMORY-CAPPED & UPGRADE-SAFE VIA BUSYBOX AWK)
+------------------------------------------------------------------------
+apk update
+apk add tailscale
+
+# Apply 50 MiB Go memory limit cleanly with awk (BusyBox-safe)
+if ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
+	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale
+fi
+
+# Persist 50 MiB limit across Attended Sysupgrade via /etc/rc.local
+cat << 'EOF' > /etc/rc.local
+if [ -f /etc/init.d/tailscale ] && ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
+	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale && /etc/init.d/tailscale restart
+fi
+exit 0
+EOF
+
+/etc/init.d/tailscale enable
+/etc/init.d/tailscale start
+
+uci -q del firewall.tailscale
+uci set firewall.tailscale="zone"
+uci set firewall.tailscale.name="tailscale"
+uci set firewall.tailscale.device="tailscale0"
+uci set firewall.tailscale.input="ACCEPT"
+uci set firewall.tailscale.output="ACCEPT"
+uci set firewall.tailscale.forward="ACCEPT"
+uci set firewall.tailscale.masq="1"
+
+uci add firewall forwarding
+uci set firewall.@forwarding[-1].src="tailscale"
+uci set firewall.@forwarding[-1].dest="wan"
+
+uci add firewall forwarding
+uci set firewall.@forwarding[-1].src="tailscale"
+uci set firewall.@forwarding[-1].dest="lan"
+
+uci commit firewall
+service firewall restart
+
+sleep 3
+tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
+
+
+------------------------------------------------------------------------
+G. ZERO-REINSTALL FUTURE FIRMWARE UPGRADES
+------------------------------------------------------------------------
+owut check
+owut upgrade
+
+# Or in LuCI Web UI: System -> Attended Sysupgrade

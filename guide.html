@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JioRouter AX6000 (JIDU6401) — OpenWrt 25.12.6 Field Manual</title>
+<style>
+  @page {
+    size: A4;
+    margin: 15mm 15mm 17mm 15mm;
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+    @bottom-left {
+      content: "JioRouter AX6000 (JIDU6401) · OpenWrt 25.12.6 Field Manual";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+  }
+  @page :first {
+    margin: 14mm 15mm 15mm 15mm;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.46;
+    font-size: 9.8pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Cover Page */
+  .cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 260mm;
+    page-break-after: always;
+  }
+  .cover-badge {
+    display: inline-block;
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+    font-weight: 700;
+    font-size: 8.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .cover h1 {
+    font-size: 25pt;
+    line-height: 1.15;
+    color: #0f172a;
+    margin: 0 0 10px 0;
+    font-weight: 800;
+  }
+  .cover-sub {
+    font-size: 11.2pt;
+    color: #475569;
+    margin: 0 0 16px 0;
+    max-width: 94%;
+  }
+  .cover-img-wrap {
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    text-align: center;
+    margin: 6px 0 16px 0;
+  }
+  .cover-img-wrap img {
+    max-width: 100%;
+    max-height: 106mm;
+    border-radius: 10px;
+    object-fit: contain;
+  }
+  .cover-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 11px;
+  }
+  .stat-label {
+    font-size: 7.4pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    font-weight: 700;
+  }
+  .stat-val {
+    font-size: 12pt;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 2px;
+  }
+  .stat-note {
+    font-size: 7.9pt;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .cover-footer {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.4pt;
+    color: #64748b;
+  }
+
+  /* Headings & Sections */
+  h2 {
+    font-size: 14.5pt;
+    color: #0f172a;
+    border-bottom: 2px solid #0ea5e9;
+    padding-bottom: 4px;
+    margin: 16px 0 9px 0;
+    page-break-after: avoid;
+  }
+  h2 .sec-num {
+    color: #0284c7;
+    margin-right: 6px;
+  }
+  h3 {
+    font-size: 10.8pt;
+    color: #1e293b;
+    margin: 11px 0 5px 0;
+    page-break-after: avoid;
+  }
+  p { margin: 0 0 7px 0; }
+  ul, ol { margin: 0 0 9px 0; padding-left: 18px; }
+  li { margin-bottom: 4px; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 7px 0 11px 0;
+    font-size: 8.8pt;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #0f172a;
+    color: #ffffff;
+    text-align: left;
+    padding: 6px 9px;
+    font-weight: 600;
+  }
+  td {
+    padding: 5.5px 9px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+
+  /* Code & Callouts — ligatures strictly disabled for safe copy-paste */
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 8.5pt;
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 8px 11px;
+    border-radius: 8px;
+    font-family: Consolas, "Courier New", monospace;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+    font-size: 7.9pt;
+    line-height: 1.36;
+    overflow-x: hidden;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 5px 0 9px 0;
+    page-break-inside: avoid;
+  }
+  .callout {
+    border-left: 4px solid #0ea5e9;
+    background: #f0f9ff;
+    padding: 8px 12px;
+    border-radius: 0 8px 8px 0;
+    margin: 8px 0 11px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+  .callout.green { border-left-color: #10b981; background: #ecfdf5; }
+  .callout.amber { border-left-color: #f59e0b; background: #fffbeb; }
+  .callout strong { color: #0f172a; }
+
+  /* Diagrams */
+  .diagram-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 9px;
+    margin: 7px 0 11px 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .diagram-caption {
+    font-size: 8.2pt;
+    color: #64748b;
+    margin-top: 5px;
+    font-style: italic;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+    page-break-inside: avoid;
+  }
+  .card {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 9px 11px;
+    background: #f8fafc;
+  }
+  .card h4 {
+    margin: 0 0 5px 0;
+    font-size: 9.8pt;
+    color: #0f172a;
+  }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1: COVER ==================== -->
+<div class="cover">
+  <div>
+    <div class="cover-badge">Complete Configuration &amp; Maintenance Guide</div>
+    <h1>JioRouter AX6000 (JIDU6401)<br>OpenWrt 25.12.6 Field Manual</h1>
+    <p class="cover-sub">
+      Hardened, offloaded &amp; memory-tuned setup: factory EEPROM backup, custom Green/Yellow/Red LED, HWNAT + WED + kernel DMA/conntrack tuning, AdGuard Home (90 MiB cap, DNSSEC, two-strike failover), and Tailscale 5G ad-blocking.
+    </p>
+
+    <div class="cover-img-wrap">
+      <img src="cover.jpg" alt="Wi-Fi 6 Router Setup Illustration">
+    </div>
+
+    <div class="cover-stats">
+      <div class="stat-card">
+        <div class="stat-label">Platform</div>
+        <div class="stat-val">MT7986A</div>
+        <div class="stat-note">Quad-core 2.0 GHz · ~328 MB RAM free</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Throughput</div>
+        <div class="stat-val">114 Mbps</div>
+        <div class="stat-note">Bufferbloat: A (LAN) / A+ (Wi-Fi)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Wireless &amp; Offload</div>
+        <div class="stat-val">30 dBm</div>
+        <div class="stat-note">Ch 149 HE80 · HWNAT + WED (Y)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">DNS &amp; Remote</div>
+        <div class="stat-val">95% DNS</div>
+        <div class="stat-note">90/50 MiB Caps · Two-Strike Watchdog</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cover-footer">
+    <span><strong>Device:</strong> jiorouter,ax6000-jidu6j01 · OpenWrt 25.12.6 (r33311-981c978eff, Kernel 6.12.112)</span>
+    <span><strong>Date:</strong> December 2, 2026</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2: HARDWARE & ARCHITECTURE ==================== -->
+<h2><span class="sec-num">1.</span> Hardware Verification, Security &amp; Backups</h2>
+<p>
+  Because the router arrived pre-flashed from a vendor, firmware integrity was verified, administrative access was locked down, and critical calibration data was backed up before putting it on the main network.
+</p>
+
+<div class="two-col">
+  <div class="card">
+    <h4>Verified System Profile</h4>
+    <ul>
+      <li><strong>Board:</strong> <code>jiorouter,ax6000-jidu6j01</code></li>
+      <li><strong>Firmware:</strong> OpenWrt <code>25.12.6</code> (Kernel <code>6.12.112</code>)</li>
+      <li><strong>Taints:</strong> <code>DISTRIB_TAINTS=''</code> (clean official build)</li>
+      <li><strong>Package Manager:</strong> <code>apk</code> (OpenWrt 25.12+)</li>
+      <li><strong>Memory &amp; Flash:</strong> 512 MB RAM (<code>~328 MB</code> available) · <code>109.0 MB</code> overlay</li>
+      <li><strong>Ethernet:</strong> 5 &times; 1 Gbps ports (1 WAN + 4 LAN)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Security &amp; Backups Completed</h4>
+    <ul>
+      <li><strong>SSH Audit:</strong> Verified <code>/etc/dropbear/</code> (host keys only, zero unknown <code>authorized_keys</code>).</li>
+      <li><strong>Admin Password:</strong> Updated <code>root</code> password via <code>passwd</code>.</li>
+      <li><strong>Boot Self-Heal:</strong> Configured <code>/etc/rc.local</code> to re-apply Tailscale's <code>50MiB</code> memory limit after upgrades.</li>
+      <li><strong>EEPROM &amp; Config Backup:</strong> Dumped <code>mtd2</code> (<code>Factory</code>, 2.0 MB) as <code>Factory_mtd2.bin</code> + saved LuCI <code>.tar.gz</code> archive.</li>
+    </ul>
+  </div>
+</div>
+
+<h3>End-to-End Network Architecture</h3>
+<div class="diagram-box">
+  <svg viewBox="0 0 760 288" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <polygon points="0 0, 7 3.5, 0 7" fill="#475569"/>
+      </marker>
+    </defs>
+
+    <!-- Background zones -->
+    <rect x="10" y="12" width="165" height="264" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="92" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">ISP &amp; INTERNET</text>
+
+    <rect x="205" y="12" width="335" height="264" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="372" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1">JIDU6401 ROUTER · OpenWrt 25.12.6</text>
+
+    <rect x="570" y="12" width="180" height="264" rx="10" fill="#ecfdf5" stroke="#34d399"/>
+    <text x="660" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">DEVICES &amp; 5G</text>
+
+    <!-- ISP boxes -->
+    <rect x="24" y="50" width="137" height="58" rx="7" fill="#ffffff" stroke="#94a3b8"/>
+    <text x="92" y="70" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">ISP Fiber / ONT</text>
+    <text x="92" y="85" text-anchor="middle" font-size="9" fill="#475569">IPv4 CGNAT (Private WAN)</text>
+    <text x="92" y="98" text-anchor="middle" font-size="9" fill="#0284c7">Native IPv6 + PD Active</text>
+
+    <rect x="24" y="126" width="137" height="54" rx="7" fill="#ffffff" stroke="#94a3b8"/>
+    <text x="92" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Encrypted DoH DNS</text>
+    <text x="92" y="160" text-anchor="middle" font-size="8.5" fill="#475569">1.1.1.1 · Cloudflare DoH</text>
+    <text x="92" y="172" text-anchor="middle" font-size="8.5" fill="#475569">Quad9 DoH (Parallel)</text>
+
+    <rect x="24" y="206" width="137" height="48" rx="7" fill="#fffbeb" stroke="#fbbf24"/>
+    <text x="92" y="226" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">Tailscale Mesh</text>
+    <text x="92" y="241" text-anchor="middle" font-size="8.5" fill="#78350f">CGNAT Traversal / IPv6 P2P</text>
+
+    <!-- Router internal boxes -->
+    <rect x="222" y="50" width="301" height="44" rx="7" fill="#ffffff" stroke="#0284c7"/>
+    <text x="372" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">HWNAT + WED + Packet Steering ('1') + Sysctl</text>
+    <text x="372" y="83" text-anchor="middle" font-size="8.5" fill="#475569">wed_enable=Y · 16 MB DMA Reserve · UDP 30s/60s</text>
+
+    <!-- Middle row: AdGuard on LEFT, fw4 DNS Lockdown on RIGHT -->
+    <rect x="222" y="108" width="143" height="72" rx="7" fill="#ffffff" stroke="#10b981"/>
+    <text x="293" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="#065f46">AdGuard Home (:53)</text>
+    <text x="293" y="141" text-anchor="middle" font-size="8.3" fill="#475569">OISD Big + Pop-Up (~483k)</text>
+    <text x="293" y="154" text-anchor="middle" font-size="8.3" fill="#475569">90 MiB Cap · 4 MB Cache</text>
+    <text x="293" y="167" text-anchor="middle" font-size="8.3" fill="#475569">dnsmasq :54 (0B cache)</text>
+
+    <rect x="381" y="108" width="142" height="72" rx="7" fill="#ffffff" stroke="#6366f1"/>
+    <text x="452" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="#312e81">fw4 DNS Lockdown</text>
+    <text x="452" y="141" text-anchor="middle" font-size="8.3" fill="#475569">Port 53 &rarr; DNAT Local</text>
+    <text x="452" y="154" text-anchor="middle" font-size="8.3" fill="#dc2626">Port 853 (DoT) &rarr; REJECT</text>
+    <text x="452" y="167" text-anchor="middle" font-size="8.3" fill="#475569">Catches hardcoded 8.8.8.8</text>
+
+    <!-- Bottom row: LED & Watchdog on LEFT, Tailscale on RIGHT -->
+    <rect x="222" y="194" width="143" height="54" rx="7" fill="#ffffff" stroke="#22c55e"/>
+    <text x="293" y="211" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f172a">LED &amp; Two-Strike Watchdog</text>
+    <text x="293" y="226" text-anchor="middle" font-size="8.2" fill="#475569">net-led (5s) · dns-watchdog (15s)</text>
+    <text x="293" y="240" text-anchor="middle" font-size="8.2" fill="#15803d">G/Y/R LED · Port 53 Failover</text>
+
+    <rect x="381" y="194" width="142" height="54" rx="7" fill="#ffffff" stroke="#0ea5e9"/>
+    <text x="452" y="211" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f172a">Tailscale (tailscale0)</text>
+    <text x="452" y="226" text-anchor="middle" font-size="8.2" fill="#475569">50 MiB Cap (/etc/rc.local)</text>
+    <text x="452" y="240" text-anchor="middle" font-size="8.2" fill="#475569">Exit Node + 192.168.1.0/24</text>
+
+    <!-- Client boxes -->
+    <rect x="584" y="50" width="152" height="56" rx="7" fill="#ffffff" stroke="#10b981"/>
+    <text x="660" y="69" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">OpenWrt 5 (5 GHz)</text>
+    <text x="660" y="84" text-anchor="middle" font-size="8.3" fill="#475569">Ch 149 · HE80 · 30 dBm</text>
+    <text x="660" y="97" text-anchor="middle" font-size="8.3" fill="#047857">sae-mixed · 114 Mbps</text>
+
+    <rect x="584" y="120" width="152" height="54" rx="7" fill="#ffffff" stroke="#10b981"/>
+    <text x="660" y="139" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">OpenWrt 2.4 &amp; LAN</text>
+    <text x="660" y="154" text-anchor="middle" font-size="8.3" fill="#475569">Ch 1 · HE20 · sae-mixed</text>
+    <text x="660" y="167" text-anchor="middle" font-size="8.3" fill="#475569">ocv='0' · 4 &times; 1 Gbps LAN</text>
+
+    <rect x="584" y="192" width="152" height="58" rx="7" fill="#ffffff" stroke="#f59e0b"/>
+    <text x="660" y="211" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">Phone on 5G (Remote)</text>
+    <text x="660" y="226" text-anchor="middle" font-size="8.3" fill="#475569">AdGuard DNS via Tailscale</text>
+    <text x="660" y="239" text-anchor="middle" font-size="8.3" fill="#b45309">Optional Exit Node</text>
+
+    <!-- Clean non-overlapping arrows -->
+    <line x1="161" y1="72" x2="220" y2="72" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="523" y1="72" x2="582" y2="76" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="523" y1="84" x2="582" y2="138" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <!-- DNS flow: clients -> fw4 DNS Lockdown -> AdGuard Home -> Encrypted DoH -->
+    <line x1="582" y1="150" x2="525" y2="150" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+    <line x1="381" y1="144" x2="367" y2="144" stroke="#10b981" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="222" y1="153" x2="163" y2="153" stroke="#0284c7" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+
+    <!-- Tailscale flow: Tailscale Mesh -> around bottom to Tailscale -> Phone on 5G -->
+    <path d="M 161 242 L 190 242 L 190 264 L 452 264 L 452 250" fill="none" stroke="#d97706" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+    <line x1="523" y1="221" x2="582" y2="221" stroke="#d97706" stroke-width="1.5" marker-end="url(#arr)"/>
+  </svg>
+  <div class="diagram-caption">Figure 1: Complete router architecture showing hardware offloading, kernel/Go memory tuning, DNS enforcement, and Tailscale 5G access.</div>
+</div>
+
+<!-- ==================== PAGE 3: STATUS LED ==================== -->
+<div class="page-break"></div>
+<h2><span class="sec-num">2.</span> Custom Internet Status Light (Green / Yellow / Red)</h2>
+<p>
+  Your router has separate <code>red:status</code>, <code>green:status</code>, and <code>blue:status</code> hardware LEDs. A lightweight <code>procd</code> service (<code>/etc/init.d/net-led</code>) runs <code>/usr/bin/net-led.sh</code> every <strong>5 seconds</strong> and keeps <code>blue:status</code> OFF so colors never mix.
+</p>
+
+<div class="diagram-box">
+  <svg viewBox="0 0 740 215" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="arr2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <polygon points="0 0, 7 3.5, 0 7" fill="#475569"/>
+      </marker>
+    </defs>
+    <!-- Start check -->
+    <rect x="16" y="72" width="155" height="66" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+    <text x="93" y="96" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Every 5 Seconds</text>
+    <text x="93" y="112" text-anchor="middle" font-size="8.8" fill="#475569">ping 1.1.1.1 (W=2s)</text>
+    <text x="93" y="126" text-anchor="middle" font-size="8.8" fill="#475569">or ping 8.8.8.8</text>
+
+    <!-- Branch 1: Success -->
+    <line x1="171" y1="88" x2="255" y2="45" stroke="#10b981" stroke-width="2" marker-end="url(#arr2)"/>
+    <text x="208" y="57" font-size="8.5" font-weight="700" fill="#059669">Reply OK</text>
+
+    <rect x="258" y="16" width="465" height="54" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <circle cx="290" cy="43" r="14" fill="#22c55e" stroke="#15803d" stroke-width="2"/>
+    <text x="318" y="39" font-size="11" font-weight="800" fill="#065f46">GREEN — Internet Working</text>
+    <text x="318" y="55" font-size="9" fill="#047857">green:status = ON · red:status = OFF · resets failure counter to 0</text>
+
+    <!-- Branch 2: Fail -> check gateway -->
+    <line x1="171" y1="120" x2="255" y2="145" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr2)"/>
+    <text x="205" y="148" font-size="8.5" font-weight="700" fill="#b45309">Ping Fails</text>
+
+    <rect x="258" y="112" width="155" height="66" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="335" y="136" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">Default Gateway?</text>
+    <text x="335" y="152" text-anchor="middle" font-size="8.5" fill="#78350f">ip route | grep '^default'</text>
+    <text x="335" y="166" text-anchor="middle" font-size="8.3" fill="#92400e">(Waits 2 fails for Yellow)</text>
+
+    <!-- Yellow -->
+    <line x1="413" y1="128" x2="472" y2="112" stroke="#f59e0b" stroke-width="2" marker-end="url(#arr2)"/>
+    <text x="442" y="112" font-size="8.5" font-weight="700" fill="#b45309">Yes</text>
+
+    <rect x="475" y="82" width="248" height="56" rx="10" fill="#fefce8" stroke="#eab308" stroke-width="1.5"/>
+    <circle cx="505" cy="110" r="14" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+    <text x="530" y="105" font-size="10.5" font-weight="800" fill="#854d0e">YELLOW — ISP / Upstream Outage</text>
+    <text x="530" y="121" font-size="8.5" fill="#713f12">red + green = ON · WAN IP OK, no net</text>
+
+    <!-- Red -->
+    <line x1="413" y1="160" x2="472" y2="176" stroke="#ef4444" stroke-width="2" marker-end="url(#arr2)"/>
+    <text x="442" y="182" font-size="8.5" font-weight="700" fill="#dc2626">No</text>
+
+    <rect x="475" y="148" width="248" height="56" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+    <circle cx="505" cy="176" r="14" fill="#ef4444" stroke="#b91c1c" stroke-width="2"/>
+    <text x="530" y="171" font-size="10.5" font-weight="800" fill="#991b1b">RED — WAN Link Down</text>
+    <text x="530" y="187" font-size="8.5" fill="#7f1d1d">red = ON · Cable unplugged / ONT off</text>
+  </svg>
+  <div class="diagram-caption">Figure 2: Traffic-light state logic implemented in /usr/bin/net-led.sh (persisted in /etc/sysupgrade.conf).</div>
+</div>
+
+<table>
+  <thead>
+    <tr><th>File / Service</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/usr/bin/net-led.sh</code></td><td>Checks <code>1.1.1.1</code> / <code>8.8.8.8</code> and <code>ip route</code> every 5s; writes to sysfs LEDs only when state changes.</td></tr>
+    <tr><td><code>/etc/init.d/net-led</code></td><td>Auto-start <code>procd</code> service (<code>START=99</code>, <code>respawn</code>). Restart with <code>/etc/init.d/net-led restart</code>.</td></tr>
+    <tr><td><code>/etc/sysupgrade.conf</code></td><td>Preserves <code>net-led.sh</code> and <code>/etc/init.d/net-led</code> across Attended Sysupgrade firmware updates.</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== PAGE 4: THROUGHPUT, STABILITY & BENCHMARKS ==================== -->
+<div class="page-break"></div>
+<h2><span class="sec-num">3.</span> Throughput, Wireless &amp; Stability Optimizations</h2>
+<p>
+  Alongside enabling MediaTek's hardware packet engines, kernel and memory refinements eliminate WPA3 transition disconnects, reserve emergency DMA RAM for WED, cap Go memory on 512 MB RAM, tighten UDP NAT timeouts, and prevent false watchdog triggers during filter reloads.
+</p>
+
+<table>
+  <thead>
+    <tr><th>Optimization</th><th>Exact Setting Applied</th><th>What It Improves</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Hardware Flow Offloading</strong></td>
+      <td><code>firewall.@defaults[0].flow_offloading='1'</code><br><code>flow_offloading_hw='1'</code></td>
+      <td>Routes established NAT flows directly through the MediaTek PPE hardware switch instead of the CPU.</td>
+    </tr>
+    <tr>
+      <td><strong>WED (Wi-Fi Offload)</strong></td>
+      <td><code>options mt7915e wed_enable=Y</code> in <code>/etc/modules.conf</code></td>
+      <td>Offloads Wi-Fi-to-WAN traffic directly to hardware (verified active: <code>wed_enable = Y</code>).</td>
+    </tr>
+    <tr>
+      <td><strong>Balanced Packet Steering</strong></td>
+      <td><code>network.globals.packet_steering='1'</code></td>
+      <td>Distributes non-offloaded network processing across CPU cores without contending with WED IRQ threads.</td>
+    </tr>
+    <tr>
+      <td><strong>5 GHz &amp; 2.4 GHz Wi-Fi 6</strong></td>
+      <td><code>country='IN'</code> · 5 GHz Ch <code>149</code> (<code>HE80</code>) · 2.4 GHz Ch <code>1</code> (<code>HE20</code>) · <code>encryption='sae-mixed'</code> · <code>ocv='0'</code> (2.4 GHz)</td>
+      <td>Avoids DFS radar drops, unlocks full <strong>30 dBm</strong> TX power, and prevents Android WPA3 transition handshake loops.</td>
+    </tr>
+    <tr>
+      <td><strong>Emergency DMA RAM Reserve</strong></td>
+      <td><code>vm.min_free_kbytes=16384</code> in <code>/etc/sysctl.conf</code></td>
+      <td>Keeps 16 MB of unfragmented RAM reserved for WED/hardware DMA allocations under burst traffic.</td>
+    </tr>
+    <tr>
+      <td><strong>Stream Conntrack Timeouts</strong></td>
+      <td><code>net.netfilter.nf_conntrack_udp_timeout=30</code><br><code>net.netfilter.nf_conntrack_udp_timeout_stream=60</code></td>
+      <td>Frees stale UDP tracking entries from the NAT flow table faster during streaming and traffic bursts.</td>
+    </tr>
+    <tr>
+      <td><strong>Go Memory Caps &amp; Persistence</strong></td>
+      <td><code>adguardhome.config.memlimit='94371840'</code> (90 MiB)<br><code>GOMEMLIMIT=50MiB</code> + <code>/etc/rc.local</code> boot check</td>
+      <td>Prevents Go GC memory spikes on 512 MB RAM and auto-restores Tailscale's 50 MiB cap after upgrades.</td>
+    </tr>
+    <tr>
+      <td><strong>Lean DNS &amp; Two-Strike Watchdog</strong></td>
+      <td>AdGuard <code>cache_size: 4194304</code> (4 MB), <code>cache_optimistic: false</code>, <code>dnsmasq cachesize='0'</code>, two-check watchdog</td>
+      <td>Eliminates duplicate DNS caching and stops false AdGuard restarts while compiling ~483k blocklist rules.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Verified Benchmark &amp; System Health Results</h3>
+<table>
+  <thead>
+    <tr><th>Test / Check</th><th>Command or Tool</th><th>Observed Result</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Wi-Fi Speedtest</strong></td><td><code>OpenWrt 5</code> (Ch 149, <code>HE80</code>, <code>30 dBm</code>)</td><td><strong>114 Mbps</strong> (100%+ of 100 Mbps ISP fiber plan)</td></tr>
+    <tr><td><strong>Bufferbloat (LAN / Wi-Fi)</strong></td><td><code>waveform.com/tools/bufferbloat</code></td><td><strong>Grade A</strong> (LAN) · <strong>Grade A+</strong> (Wi-Fi) with WED active (no SQM needed)</td></tr>
+    <tr><td><strong>Hardware Wi-Fi Offload</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code></td><td><strong><code>Y</code></strong> (WED active + <code>flow_offloading_hw='1'</code>)</td></tr>
+    <tr><td><strong>Available System Memory</strong></td><td><code>free -m</code></td><td><strong>~336,160 KB (~328 MB)</strong> available out of 495,728 KB</td></tr>
+    <tr><td><strong>Emergency RAM &amp; Conntrack</strong></td><td><code>sysctl vm.min_free_kbytes</code></td><td><code>16384</code> (16 MB reserved) · UDP timeouts <code>30s / 60s</code></td></tr>
+    <tr><td><strong>DNS Hijack Enforcement</strong></td><td><code>nslookup doubleclick.net 8.8.8.8</code> (PC)</td><td>Blocked to <strong><code>0.0.0.0</code> / <code>::</code></strong></td></tr>
+    <tr><td><strong>Ad-Blocking &amp; Remote 5G</strong></td><td>Online DNS Test · Tailscale on 5G</td><td><strong>95%</strong> DNS block rate · Ads blocked on 5G · Watchdog active</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== PAGE 5: ADGUARD, WATCHDOG & TAILSCALE ==================== -->
+<div class="page-break"></div>
+<h2><span class="sec-num">4.</span> Network-Wide Ad Blocking, DNS Hijack &amp; Failover</h2>
+<p>
+  AdGuard Home runs on <strong>port 53</strong> (capped at 90 MiB RAM, 4 MB cache, DNSSEC ON), while <code>dnsmasq</code> runs on <strong>port 54</strong> (<code>cachesize='0'</code>) for DHCP leases and <code>.lan</code> hostnames. Firewall4 prevents apps and smart TVs from bypassing AdGuard, and a two-strike watchdog guards port 53 availability.
+</p>
+
+<div class="diagram-box">
+  <svg viewBox="0 0 740 195" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+    <defs>
+      <marker id="arr3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <polygon points="0 0, 7 3.5, 0 7" fill="#475569"/>
+      </marker>
+    </defs>
+
+    <!-- Client Queries -->
+    <rect x="12" y="18" width="152" height="50" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
+    <text x="88" y="39" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f172a">Normal DNS (:53)</text>
+    <text x="88" y="54" text-anchor="middle" font-size="8.3" fill="#475569">Phone, Laptop, PC</text>
+
+    <rect x="12" y="78" width="152" height="50" rx="8" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="88" y="99" text-anchor="middle" font-size="9.8" font-weight="700" fill="#92400e">Hardcoded 8.8.8.8:53</text>
+    <text x="88" y="114" text-anchor="middle" font-size="8.3" fill="#78350f">Smart TV, Android Apps</text>
+
+    <rect x="12" y="138" width="152" height="44" rx="8" fill="#fef2f2" stroke="#ef4444"/>
+    <text x="88" y="157" text-anchor="middle" font-size="9.5" font-weight="700" fill="#991b1b">DoT Bypass (:853)</text>
+    <text x="88" y="170" text-anchor="middle" font-size="8.3" fill="#7f1d1d">Android Private DNS</text>
+
+    <!-- Firewall -->
+    <rect x="198" y="75" width="134" height="54" rx="8" fill="#eef2ff" stroke="#6366f1"/>
+    <text x="265" y="96" text-anchor="middle" font-size="9.8" font-weight="700" fill="#312e81">Intercept-DNS</text>
+    <text x="265" y="111" text-anchor="middle" font-size="8.3" fill="#475569">fw4 DNAT LAN :53</text>
+    <text x="265" y="122" text-anchor="middle" font-size="8.3" fill="#475569">to Router :53</text>
+
+    <rect x="198" y="138" width="134" height="44" rx="8" fill="#fef2f2" stroke="#dc2626"/>
+    <text x="265" y="157" text-anchor="middle" font-size="9.8" font-weight="700" fill="#991b1b">Deny-DoT (:853)</text>
+    <text x="265" y="170" text-anchor="middle" font-size="8.3" fill="#7f1d1d">REJECT &rarr; Fallback :53</text>
+
+    <!-- AdGuard Home -->
+    <rect x="368" y="20" width="184" height="156" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <text x="460" y="40" text-anchor="middle" font-size="10.3" font-weight="800" fill="#065f46">AdGuard Home (:53)</text>
+    <text x="460" y="57" text-anchor="middle" font-size="8.3" fill="#047857">OISD Big + HaGeZi Pop-Up (~483k)</text>
+    <text x="460" y="72" text-anchor="middle" font-size="8.3" fill="#0f172a">Mem Cap: 90 MiB · Cache: 4 MB</text>
+    <text x="460" y="86" text-anchor="middle" font-size="8.3" fill="#0f172a">Optimistic: OFF · DNSSEC: ON</text>
+    <text x="460" y="100" text-anchor="middle" font-size="8.3" fill="#0f172a">Rate Limit: 0 · Logs: 24h / 7d</text>
+    <text x="460" y="118" text-anchor="middle" font-size="8.3" font-weight="700" fill="#b91c1c">Ads &rarr; 0.0.0.0 / ::</text>
+    <text x="460" y="133" text-anchor="middle" font-size="8.3" font-weight="700" fill="#0369a1">Clean &rarr; Parallel Upstreams</text>
+    <rect x="380" y="142" width="160" height="26" rx="5" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="460" y="158" text-anchor="middle" font-size="8" font-weight="700" fill="#92400e">Two-Strike Watchdog &rarr; :53 Failover</text>
+
+    <!-- Upstreams -->
+    <rect x="586" y="22" width="142" height="72" rx="8" fill="#f0f9ff" stroke="#0ea5e9"/>
+    <text x="657" y="41" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0369a1">Parallel DNS</text>
+    <text x="657" y="56" text-anchor="middle" font-size="8.2" fill="#475569">1.1.1.1</text>
+    <text x="657" y="69" text-anchor="middle" font-size="8.2" fill="#475569">dns.cloudflare.com (DoH)</text>
+    <text x="657" y="82" text-anchor="middle" font-size="8.2" fill="#475569">dns.quad9.net (DoH)</text>
+
+    <rect x="586" y="114" width="142" height="58" rx="8" fill="#f8fafc" stroke="#94a3b8"/>
+    <text x="657" y="133" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f172a">dnsmasq (127.0.0.1:54)</text>
+    <text x="657" y="147" text-anchor="middle" font-size="8.1" fill="#475569">Resolves [/lan/] &amp; PTR</text>
+    <text x="657" y="160" text-anchor="middle" font-size="8.1" fill="#475569">cachesize='0' (backup :53)</text>
+
+    <!-- Arrows -->
+    <line x1="164" y1="43" x2="366" y2="50" stroke="#475569" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <line x1="164" y1="102" x2="196" y2="102" stroke="#475569" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <line x1="332" y1="102" x2="366" y2="102" stroke="#475569" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <line x1="164" y1="159" x2="196" y2="159" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <line x1="552" y1="58" x2="584" y2="58" stroke="#0284c7" stroke-width="1.5" marker-end="url(#arr3)"/>
+    <line x1="552" y1="143" x2="584" y2="143" stroke="#475569" stroke-width="1.5" marker-end="url(#arr3)"/>
+  </svg>
+  <div class="diagram-caption">Figure 3: DNS interception, DoT fallback enforcement, memory-capped AdGuard filtering, and two-strike failover to dnsmasq.</div>
+</div>
+
+<ul>
+  <li><strong>Web Interfaces:</strong> LuCI at <code>http://192.168.1.1</code> · AdGuard Home at <code>http://192.168.1.1:8080</code> (logs 24h / stats 7d).</li>
+  <li><strong>Two-Strike Failover:</strong> Every 15s (only while <code>1.1.1.1</code> pings), <code>dns-watchdog</code> tests <code>127.0.0.1:53</code> twice (5s apart) to ignore filter reloads. If AdGuard still fails after a restart, it shifts <code>dnsmasq</code> to port <code>53</code> so household internet stays online. Check with <code>logread | grep dns-watchdog</code>.</li>
+  <li><strong>Browser Layer:</strong> DNS achieves <strong>95%</strong> blocking; pair with <strong>Firefox + uBlock Origin</strong> or <strong>Brave</strong> (and <strong>SmartTube</strong> on Android TV) for same-domain YouTube/Instagram &amp; cosmetic ads.</li>
+</ul>
+
+<h2><span class="sec-num">5.</span> Remote VPN &amp; 5G Ad Blocking (Tailscale)</h2>
+<p>
+  Because the ISP uses <strong>IPv4 CGNAT</strong> alongside native IPv6, Tailscale provides zero-config remote access over IPv6 peer-to-peer or DERP relays. Enabling Tailscale without an Exit Node keeps full 5G cellular speed while routing DNS through your home AdGuard Home; selecting <strong>OpenWrt</strong> as Exit Node tunnels 100% of traffic through your home fiber line.
+</p>
+
+<!-- ==================== PAGE 6: CHEAT SHEET ==================== -->
+<div class="page-break"></div>
+<h2><span class="sec-num">6.</span> Quick Maintenance &amp; Troubleshooting Cheat Sheet</h2>
+<table>
+  <thead>
+    <tr><th>Task</th><th>Command / Location</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>SSH into router</strong></td><td><code>ssh root@192.168.1.1</code> (from Windows PowerShell or Termux)</td></tr>
+    <tr><td><strong>Check WED offload active</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code> (should print <code>Y</code>)</td></tr>
+    <tr><td><strong>Check 16 MB DMA reserve</strong></td><td><code>sysctl vm.min_free_kbytes &amp;&amp; grep "min_free_kbytes" /etc/sysctl.conf</code></td></tr>
+    <tr><td><strong>Check Wi-Fi channels &amp; power</strong></td><td><code>iwinfo</code></td></tr>
+    <tr><td><strong>Restart core services</strong></td><td><code>/etc/init.d/adguardhome restart</code> · <code>/etc/init.d/tailscale restart</code> · <code>/etc/init.d/dns-watchdog restart</code> · <code>/etc/init.d/net-led restart</code></td></tr>
+    <tr><td><strong>Check DNS Watchdog log</strong></td><td><code>logread | grep dns-watchdog</code> (checks if failover ever triggered)</td></tr>
+    <tr><td><strong>Restore AdGuard after failover</strong></td><td><code>uci set dhcp.@dnsmasq[0].port='54' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart &amp;&amp; /etc/init.d/adguardhome start</code></td></tr>
+    <tr><td><strong>Check free space &amp; RAM</strong></td><td><code>df -h /overlay &amp;&amp; free -m</code></td></tr>
+    <tr><td><strong>Unblock a broken app/site</strong></td><td>Open <code>http://192.168.1.1:8080</code> &rarr; <strong>Query Log</strong> &rarr; click <strong>Unblock</strong> on the blocked domain.</td></tr>
+    <tr><td><strong>Rename Wi-Fi SSID / Password</strong></td><td>Open <code>http://192.168.1.1</code> &rarr; <strong>Network &rarr; Wireless</strong> &rarr; Edit <code>OpenWrt 2.4</code> / <code>OpenWrt 5</code>.</td></tr>
+    <tr><td><strong>Save / Restore Full Backup</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Backup / Flash Firmware</strong> (keep <code>Factory_mtd2.bin</code> safe too).</td></tr>
+    <tr><td><strong>Upgrade OpenWrt (No Reinstall)</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Attended Sysupgrade</strong> or run <code>owut check &amp;&amp; owut upgrade</code> in SSH.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout green">
+  <strong>Zero-Reinstall Firmware Upgrades:</strong> Your router already has <code>luci-app-attendedsysupgrade</code> and <code>owut</code> installed. Upgrading via <strong>System &rarr; Attended Sysupgrade</strong> (or <code>owut upgrade</code>) bakes <code>adguardhome</code>, <code>tailscale</code>, and all packages into the new image while keeping your configs, scripts, and <code>/etc/rc.local</code> self-healing memory check intact. <em>(Avoid manual <code>apk upgrade</code>; always save a backup archive first.)</em>
+</div>
+
+<!-- ==================== PAGE 7: COMMANDS A & B1 ==================== -->
+<div class="page-break"></div>
+<h2><span class="sec-num">7.</span> Complete Copy-Paste Setup Commands (Sanitized)</h2>
+<p>
+  Ready-to-run commands for any <strong>JIDU6401 / JIDU6J01</strong> running OpenWrt 25.12+. All personal IPs, credentials, and host identifiers are omitted, and font ligatures are disabled for safe copy-pasting.
+</p>
+
+<h3>A. Security Audit &amp; Factory Partition Backup</h3>
+<pre># In router SSH (ssh root@192.168.1.1)
+passwd
+ls -la /etc/dropbear/
+cat /etc/rc.local
+cat /proc/mtd
+dd if=/dev/mtd2ro of=/tmp/Factory_mtd2.bin
+
+# On PC (outside SSH), copy backup to Desktop, then remove /tmp copy in SSH:
+# scp -O root@192.168.1.1:/tmp/Factory_mtd2.bin "$HOME\Desktop\Factory_mtd2.bin"
+rm /tmp/Factory_mtd2.bin</pre>
+
+<div class="page-break"></div>
+<h3>B. Custom Green / Yellow / Red Status LED</h3>
+<p style="page-break-after: avoid;"><strong>1. Create the monitoring script (<code>/usr/bin/net-led.sh</code>):</strong></p>
+<pre style="font-size: 7.7pt; line-height: 1.32; padding: 8px 11px;">cat &lt;&lt; 'EOF' &gt; /usr/bin/net-led.sh
+#!/bin/sh
+
+RED="/sys/class/leds/red:status"
+GREEN="/sys/class/leds/green:status"
+BLUE="/sys/class/leds/blue:status"
+
+set_led() {
+	echo none &gt; "$1/trigger" 2&gt;/dev/null
+	if [ "$2" = "on" ]; then
+		cat "$1/max_brightness" &gt; "$1/brightness"
+	else
+		echo 0 &gt; "$1/brightness"
+	fi
+}
+
+set_led "$BLUE" off
+state=""
+fails=0
+
+while true; do
+	if ping -c 1 -W 2 1.1.1.1 &gt;/dev/null 2&gt;&amp;1 || ping -c 1 -W 2 8.8.8.8 &gt;/dev/null 2&gt;&amp;1; then
+		fails=0
+		if [ "$state" != "green" ]; then
+			set_led "$RED" off
+			set_led "$GREEN" on
+			state="green"
+		fi
+	else
+		fails=$((fails + 1))
+		if ip route 2&gt;/dev/null | grep -q '^default'; then
+			if [ "$state" != "yellow" ]; then
+				if [ -z "$state" ] || [ "$fails" -ge 2 ]; then
+					set_led "$RED" on
+					set_led "$GREEN" on
+					state="yellow"
+				fi
+			fi
+		else
+			if [ "$state" != "red" ]; then
+				set_led "$GREEN" off
+				set_led "$RED" on
+				state="red"
+			fi
+		fi
+	fi
+	sleep 5
+done
+EOF
+chmod +x /usr/bin/net-led.sh</pre>
+
+<div class="page-break"></div>
+<p style="page-break-after: avoid;"><strong>2. Create auto-start service &amp; preserve across upgrades:</strong></p>
+<pre>cat &lt;&lt; 'EOF' &gt; /etc/init.d/net-led
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/bin/net-led.sh
+	procd_set_param respawn
+	procd_close_instance
+}
+EOF
+chmod +x /etc/init.d/net-led
+/etc/init.d/net-led enable
+/etc/init.d/net-led start
+
+grep -q "/usr/bin/net-led.sh" /etc/sysupgrade.conf || echo "/usr/bin/net-led.sh" &gt;&gt; /etc/sysupgrade.conf
+grep -q "/etc/init.d/net-led" /etc/sysupgrade.conf || echo "/etc/init.d/net-led" &gt;&gt; /etc/sysupgrade.conf</pre>
+
+<h3>C. Hardware Offloading, WED, Packet Steering, Wi-Fi 6 &amp; Kernel Tuning</h3>
+<pre># Replace 'IN' with your 2-letter country code if outside India
+uci set firewall.@defaults[0].flow_offloading='1'
+uci set firewall.@defaults[0].flow_offloading_hw='1'
+uci commit firewall
+
+grep -q "wed_enable=Y" /etc/modules.conf || echo "options mt7915e wed_enable=Y" &gt;&gt; /etc/modules.conf
+
+uci set network.globals.packet_steering='1'
+uci set network.wan.peerdns='0'
+uci delete network.wan.dns 2&gt;/dev/null
+uci add_list network.wan.dns='1.1.1.1'
+uci add_list network.wan.dns='1.0.0.1'
+uci set network.wan6.peerdns='0'
+uci delete network.wan6.dns 2&gt;/dev/null
+uci add_list network.wan6.dns='2606:4700:4700::1111'
+uci add_list network.wan6.dns='2606:4700:4700::1001'
+uci commit network
+
+uci set wireless.radio0.country='IN'
+uci set wireless.radio0.channel='1'
+uci set wireless.radio0.htmode='HE20'
+uci set wireless.default_radio0.encryption='sae-mixed'
+uci set wireless.default_radio0.ocv='0'
+uci set wireless.radio1.country='IN'
+uci set wireless.radio1.channel='149'
+uci set wireless.radio1.htmode='HE80'
+uci set wireless.default_radio1.encryption='sae-mixed'
+uci commit wireless
+
+grep -q "vm.min_free_kbytes=16384" /etc/sysctl.conf || cat &lt;&lt; 'EOF' &gt;&gt; /etc/sysctl.conf
+vm.min_free_kbytes=16384
+net.netfilter.nf_conntrack_udp_timeout=30
+net.netfilter.nf_conntrack_udp_timeout_stream=60
+EOF
+sysctl -p
+reboot</pre>
+
+<div class="page-break"></div>
+<h3>D. AdGuard Home (Memory-Capped) + Port 53 Hijack + Port 853 DoT Block</h3>
+<pre># Step 1: Install AdGuard Home, cap Go memory to 90 MiB, disable duplicate dnsmasq cache
+apk update
+apk add adguardhome
+
+uci set dhcp.@dnsmasq[0].port='54'
+uci set dhcp.@dnsmasq[0].cachesize='0'
+uci commit dhcp
+/etc/init.d/dnsmasq restart
+
+uci set adguardhome.config.memlimit='94371840'
+uci commit adguardhome
+/etc/init.d/adguardhome enable
+/etc/init.d/adguardhome start
+
+# Step 2: Open http://192.168.1.1:3000 in browser:
+#   - Admin Web UI: All interfaces, Port 8080 | DNS Server: All interfaces, Port 53
+#   - DNS Settings: Parallel requests | [/lan/]127.0.0.1:54, 1.1.1.1, DoH Cloudflare &amp; Quad9
+#   - Rate limit: 0 | DNSSEC: ON | Cache: 4194304 bytes (4 MB) | Optimistic caching: OFF
+#   - Logs: 24h | Stats: 7d | Lists: OISD Big + hagezi popupads.txt
+
+# Step 3: Enforce DNS interception (run AFTER completing Step 2)
+uci -q del firewall.dns_int
+uci set firewall.dns_int="redirect"
+uci set firewall.dns_int.name="Intercept-DNS"
+uci set firewall.dns_int.family="any"
+uci set firewall.dns_int.proto="tcp udp"
+uci set firewall.dns_int.src="lan"
+uci set firewall.dns_int.src_dport="53"
+uci set firewall.dns_int.target="DNAT"
+
+uci -q del firewall.dot_fwd
+uci set firewall.dot_fwd="rule"
+uci set firewall.dot_fwd.name="Deny-DoT"
+uci set firewall.dot_fwd.proto="tcp udp"
+uci set firewall.dot_fwd.src="lan"
+uci set firewall.dot_fwd.dest="wan"
+uci set firewall.dot_fwd.dest_port="853"
+uci set firewall.dot_fwd.target="REJECT"
+
+uci commit firewall
+service firewall restart</pre>
+
+<div class="page-break"></div>
+<h3>E. Two-Strike Automatic DNS Failover Watchdog</h3>
+<pre>cat &lt;&lt; 'EOF' &gt; /usr/bin/dns-watchdog.sh
+#!/bin/sh
+
+while true; do
+	if [ "$(uci -q get dhcp.@dnsmasq[0].port)" = "54" ] &amp;&amp; ping -c 1 -W 2 1.1.1.1 &gt;/dev/null 2&gt;&amp;1; then
+		if ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1 &amp;&amp; sleep 5 &amp;&amp; ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1; then
+			logger -t dns-watchdog "AdGuard DNS unresponsive, attempting restart..."
+			/etc/init.d/adguardhome restart
+			sleep 4
+			if ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1; then
+				logger -t dns-watchdog "AdGuard still failed; failing over dnsmasq to port 53"
+				/etc/init.d/adguardhome stop
+				uci set dhcp.@dnsmasq[0].port='53'
+				uci commit dhcp
+				/etc/init.d/dnsmasq restart
+			fi
+		fi
+	fi
+	sleep 15
+done
+EOF
+chmod +x /usr/bin/dns-watchdog.sh
+
+cat &lt;&lt; 'EOF' &gt; /etc/init.d/dns-watchdog
+#!/bin/sh /etc/rc.common
+
+START=99
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/bin/dns-watchdog.sh
+	procd_set_param respawn
+	procd_close_instance
+}
+EOF
+chmod +x /etc/init.d/dns-watchdog
+/etc/init.d/dns-watchdog enable
+/etc/init.d/dns-watchdog start
+
+grep -q "/usr/bin/dns-watchdog.sh" /etc/sysupgrade.conf || echo "/usr/bin/dns-watchdog.sh" &gt;&gt; /etc/sysupgrade.conf
+grep -q "/etc/init.d/dns-watchdog" /etc/sysupgrade.conf || echo "/etc/init.d/dns-watchdog" &gt;&gt; /etc/sysupgrade.conf</pre>
+
+<div class="page-break"></div>
+<h3>F. Tailscale VPN (Memory-Capped &amp; Upgrade-Safe via BusyBox awk)</h3>
+<pre>apk update
+apk add tailscale
+
+# Apply 50 MiB Go memory limit cleanly with awk (BusyBox-safe)
+if ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
+	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; chmod +x /etc/init.d/tailscale
+fi
+
+# Persist 50 MiB limit across Attended Sysupgrade via /etc/rc.local
+cat &lt;&lt; 'EOF' &gt; /etc/rc.local
+if [ -f /etc/init.d/tailscale ] &amp;&amp; ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
+	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; chmod +x /etc/init.d/tailscale &amp;&amp; /etc/init.d/tailscale restart
+fi
+exit 0
+EOF
+
+/etc/init.d/tailscale enable
+/etc/init.d/tailscale start
+
+uci -q del firewall.tailscale
+uci set firewall.tailscale="zone"
+uci set firewall.tailscale.name="tailscale"
+uci set firewall.tailscale.device="tailscale0"
+uci set firewall.tailscale.input="ACCEPT"
+uci set firewall.tailscale.output="ACCEPT"
+uci set firewall.tailscale.forward="ACCEPT"
+uci set firewall.tailscale.masq="1"
+
+uci add firewall forwarding
+uci set firewall.@forwarding[-1].src="tailscale"
+uci set firewall.@forwarding[-1].dest="wan"
+
+uci add firewall forwarding
+uci set firewall.@forwarding[-1].src="tailscale"
+uci set firewall.@forwarding[-1].dest="lan"
+
+uci commit firewall
+service firewall restart
+
+sleep 3
+tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
+
+# Future OpenWrt Upgrades (pre-bakes adguardhome, tailscale &amp; all packages):
+#   owut check
+#   owut upgrade</pre>
+
+<div class="callout green">
+  <strong>Final Verified State:</strong> With <code>sae-mixed</code> Wi-Fi encryption, balanced <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), tightened UDP stream timeouts (<code>30s / 60s</code>), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale with <code>/etc/rc.local</code> persistence), 4 MB DNS cache, and two-strike <code>dns-watchdog</code>, the router retains full Hardware Offloading and WED while keeping <strong>~328 MB</strong> of available RAM.
+</div>
+
+</body>
+</html>
