@@ -363,3 +363,147 @@ rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache /tmp/omarchy_src /tmp/omarchy
 
 # Instant 1-line revert to stock Bootstrap theme anytime:
 #   uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci && rm -rf /tmp/luci-* && /etc/init.d/uhttpd restart
+
+
+------------------------------------------------------------------------
+I. OPTIONAL: ISOLATED GUEST WI-FI (192.168.10.0/24) + QR + OMARCHY TOGGLE
+------------------------------------------------------------------------
+# Gives guests Internet + AdGuard ad-blocking on an isolated 192.168.10.0/24 subnet
+# without revealing your main Wi-Fi password or allowing access to 192.168.1.0/24 / LuCI / AdGuard / SSH.
+
+# 1. Guest bridge, DHCP pool (IPv6 disabled), firewall zone, and isolated 2.4 GHz SSID
+uci -q del network.br_guest
+uci set network.br_guest='device'
+uci set network.br_guest.type='bridge'
+uci set network.br_guest.name='br-guest'
+uci set network.br_guest.bridge_empty='1'
+
+uci -q del network.guest
+uci set network.guest='interface'
+uci set network.guest.proto='static'
+uci set network.guest.device='br-guest'
+uci set network.guest.ipaddr='192.168.10.1'
+uci set network.guest.netmask='255.255.255.0'
+uci commit network
+
+uci -q del dhcp.guest
+uci set dhcp.guest='dhcp'
+uci set dhcp.guest.interface='guest'
+uci set dhcp.guest.start='100'
+uci set dhcp.guest.limit='100'
+uci set dhcp.guest.leasetime='4h'
+uci set dhcp.guest.ra='disabled'
+uci set dhcp.guest.dhcpv6='disabled'
+uci add_list dhcp.guest.dhcp_option='6,192.168.1.1'
+uci commit dhcp
+
+uci -q del firewall.guest_zone
+uci set firewall.guest_zone='zone'
+uci set firewall.guest_zone.name='guest'
+uci add_list firewall.guest_zone.network='guest'
+uci set firewall.guest_zone.input='REJECT'
+uci set firewall.guest_zone.output='ACCEPT'
+uci set firewall.guest_zone.forward='REJECT'
+
+uci -q del firewall.guest_wan
+uci set firewall.guest_wan='forwarding'
+uci set firewall.guest_wan.src='guest'
+uci set firewall.guest_wan.dest='wan'
+
+uci -q del firewall.guest_dhcp
+uci set firewall.guest_dhcp='rule'
+uci set firewall.guest_dhcp.name='Allow-Guest-DHCP'
+uci set firewall.guest_dhcp.src='guest'
+uci set firewall.guest_dhcp.proto='udp'
+uci set firewall.guest_dhcp.dest_port='67'
+uci set firewall.guest_dhcp.target='ACCEPT'
+
+uci -q del firewall.guest_dns
+uci set firewall.guest_dns='rule'
+uci set firewall.guest_dns.name='Allow-Guest-DNS'
+uci set firewall.guest_dns.src='guest'
+uci set firewall.guest_dns.proto='tcp udp'
+uci set firewall.guest_dns.dest_port='53'
+uci set firewall.guest_dns.target='ACCEPT'
+
+uci -q del firewall.guest_dns_int
+uci set firewall.guest_dns_int='redirect'
+uci set firewall.guest_dns_int.name='Intercept-Guest-DNS'
+uci set firewall.guest_dns_int.family='any'
+uci set firewall.guest_dns_int.proto='tcp udp'
+uci set firewall.guest_dns_int.src='guest'
+uci set firewall.guest_dns_int.src_dport='53'
+uci set firewall.guest_dns_int.dest_ip='192.168.1.1'
+uci set firewall.guest_dns_int.dest_port='53'
+uci set firewall.guest_dns_int.target='DNAT'
+
+uci -q del firewall.guest_dot
+uci set firewall.guest_dot='rule'
+uci set firewall.guest_dot.name='Deny-Guest-DoT'
+uci set firewall.guest_dot.src='guest'
+uci set firewall.guest_dot.dest='wan'
+uci set firewall.guest_dot.proto='tcp udp'
+uci set firewall.guest_dot.dest_port='853'
+uci set firewall.guest_dot.target='REJECT'
+uci commit firewall
+
+# Replace 'YourGuestPassword' with your own >=8 char throwaway guest passphrase
+uci -q del wireless.guest_radio0
+uci set wireless.guest_radio0='wifi-iface'
+uci set wireless.guest_radio0.device='radio0'
+uci set wireless.guest_radio0.network='guest'
+uci set wireless.guest_radio0.mode='ap'
+uci set wireless.guest_radio0.ssid='OpenWrt Guest'
+uci set wireless.guest_radio0.encryption='psk2'
+uci set wireless.guest_radio0.key='YourGuestPassword'
+uci set wireless.guest_radio0.isolate='1'
+uci set wireless.guest_radio0.disabled='0'
+uci commit wireless
+
+# Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working after toggles/reboots)
+cat << 'EOF' > /etc/hotplug.d/net/99-guest-fw4
+[ "$ACTION" = "add" ] && [ "$INTERFACE" = "phy0-ap1" ] && (sleep 2; /etc/init.d/firewall reload) >/dev/null 2>&1 &
+EOF
+chmod 644 /etc/hotplug.d/net/99-guest-fw4
+grep -q "/etc/hotplug.d/net/99-guest-fw4" /etc/sysupgrade.conf || echo "/etc/hotplug.d/net/99-guest-fw4" >> /etc/sysupgrade.conf
+
+/etc/init.d/network reload
+/etc/init.d/dnsmasq restart
+service firewall restart
+wifi reload
+
+# 2. Optional: Wire Omarchy Quick Panel "Guest Wi-Fi" tile (zero cron, preserves AdGuard/HWNAT)
+mkdir -p /usr/libexec/rpcd
+cat << 'EOF' > /usr/libexec/rpcd/guestwifi
+#!/bin/sh
+st(){ [ "$(uci -q get wireless.guest_radio0.disabled)" = "0" ] && echo '{"on":true}' || echo '{"on":false}'; }
+case "$1" in
+list) echo '{"status":{},"power":{"on":true}}' ;;
+call)
+if [ "$2" = "status" ]; then st
+elif [ "$2" = "power" ]; then
+read -r inp
+if printf '%s' "$inp" | grep -Eq '"on":[[:space:]]*(true|1)'; then uci set wireless.guest_radio0.disabled='0'; else uci set wireless.guest_radio0.disabled='1'; fi
+uci commit wireless
+wifi reload >/dev/null 2>&1
+st
+fi ;;
+esac
+EOF
+chmod 755 /usr/libexec/rpcd/guestwifi
+
+cat << 'EOF' > /usr/share/rpcd/acl.d/luci-guestwifi.json
+{"luci-guestwifi":{"description":"Allow toggling isolated Guest Wi-Fi from Omarchy Quick Panel","read":{"ubus":{"guestwifi":["status"]}},"write":{"ubus":{"guestwifi":["power"]}}}}
+EOF
+
+grep -q "/usr/libexec/rpcd/guestwifi" /etc/sysupgrade.conf || echo "/usr/libexec/rpcd/guestwifi" >> /etc/sysupgrade.conf
+grep -q "/usr/share/rpcd/acl.d/luci-guestwifi.json" /etc/sysupgrade.conf || echo "/usr/share/rpcd/acl.d/luci-guestwifi.json" >> /etc/sysupgrade.conf
+
+/etc/init.d/rpcd restart
+sleep 1
+ubus call guestwifi status
+
+# 3. QR Sharing & Quick Management:
+#   - Join 'OpenWrt Guest' once on your phone -> Wi-Fi Settings -> Share / QR Code -> screenshot/print for guests.
+#   - Rotate guest password anytime:  uci set wireless.guest_radio0.key='NewGuestPass' && uci commit wireless && wifi reload
+#   - Disable/Enable in SSH:          uci set wireless.guest_radio0.disabled='1' && uci commit wireless && wifi reload
