@@ -247,17 +247,17 @@ grep -q "/etc/init.d/dns-watchdog" /etc/sysupgrade.conf || echo "/etc/init.d/dns
 F. TAILSCALE VPN (MEMORY-CAPPED & UPGRADE-SAFE VIA BUSYBOX AWK)
 ------------------------------------------------------------------------
 apk update
-apk add tailscale
+apk add tailscale luci-app-tailscale-community
 
-# Apply 50 MiB Go memory limit cleanly with awk (BusyBox-safe)
+# Apply 50 MiB Go memory limit cleanly with awk after TS_DEBUG_FIREWALL_MODE (BusyBox-safe, space-indented)
 if ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
-	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale
+  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale
 fi
 
 # Persist 50 MiB limit across Attended Sysupgrade via /etc/rc.local
 cat << 'EOF' > /etc/rc.local
 if [ -f /etc/init.d/tailscale ] && ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
-	awk '/procd_open_instance/{print; print "\tprocd_set_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale && /etc/init.d/tailscale restart
+  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale > /tmp/ts.tmp && mv /tmp/ts.tmp /etc/init.d/tailscale && chmod +x /etc/init.d/tailscale && /etc/init.d/tailscale restart
 fi
 exit 0
 EOF
@@ -507,3 +507,218 @@ ubus call guestwifi status
 #   - Join 'OpenWrt Guest' once on your phone -> Wi-Fi Settings -> Share / QR Code -> screenshot/print for guests.
 #   - Rotate guest password anytime:  uci set wireless.guest_radio0.key='NewGuestPass' && uci commit wireless && wifi reload
 #   - Disable/Enable in SSH:          uci set wireless.guest_radio0.disabled='1' && uci commit wireless && wifi reload
+
+
+------------------------------------------------------------------------
+J. OPTIONAL: WIRE OMARCHY TAILSCALE & ADGUARD QUICK PANEL RPCD HANDLERS
+------------------------------------------------------------------------
+# Wires the Omarchy top-bar Tailscale popover (Connected/Needs Login/Stopped, IP, Node, Exit Node)
+# and the top-right Quick Panel Tailscale + AdGuard Home tiles without install.sh cron jobs.
+# Note: Make sure luci-app-tailscale-community (Section F) is installed so "Tailscale Settings ->" works without 404.
+
+# 1. Tailscale RPCD handler & ACL (space-indented for BusyBox ash paste safety)
+mkdir -p /usr/libexec/rpcd /usr/share/rpcd/acl.d
+cat << 'EOF' > /usr/libexec/rpcd/omarchy-tailscale
+#!/bin/sh
+. /usr/share/libubox/jshn.sh
+
+case "$1" in
+  list)
+    echo '{"status":{},"toggle":{"enable":true},"exitnode":{"advertise":true}}'
+    ;;
+  call)
+    read -r INPUT
+    case "$2" in
+      status)
+        json_init
+        if pidof tailscaled >/dev/null 2>&1; then
+          TSJ="$(tailscale status --json 2>/dev/null)"
+          BACKEND="$(printf '%s' "$TSJ" | jsonfilter -e '@.BackendState' 2>/dev/null)"
+          [ -z "$BACKEND" ] && BACKEND="Starting"
+          IP="$(printf '%s' "$TSJ" | jsonfilter -e '@.Self.TailscaleIPs[0]' 2>/dev/null)"
+          HOST="$(printf '%s' "$TSJ" | jsonfilter -e '@.Self.HostName' 2>/dev/null)"
+          AUTH_URL="$(printf '%s' "$TSJ" | jsonfilter -e '@.AuthURL' 2>/dev/null)"
+          if tailscale debug prefs 2>/dev/null | jsonfilter -e '@.AdvertiseRoutes[*]' 2>/dev/null | grep -qE '^0\.0\.0\.0/0$|^::/0$'; then
+            EXIT_NODE=1
+          else
+            EXIT_NODE=0
+          fi
+          [ "$BACKEND" = "Running" ] && RUNNING=1 || RUNNING=0
+          json_add_string "state" "$BACKEND"
+          json_add_boolean "running" "$RUNNING"
+          json_add_string "ip" "${IP:-}"
+          json_add_string "hostname" "${HOST:-}"
+          json_add_boolean "exit_node" "$EXIT_NODE"
+          json_add_string "auth_url" "${AUTH_URL:-}"
+        else
+          json_add_string "state" "Stopped"
+          json_add_boolean "running" 0
+          json_add_string "ip" ""
+          json_add_string "hostname" ""
+          json_add_boolean "exit_node" 0
+          json_add_string "auth_url" ""
+        fi
+        json_dump
+        ;;
+      toggle)
+        EN="$(printf '%s' "$INPUT" | jsonfilter -e '@.enable' 2>/dev/null)"
+        if [ "$EN" = "1" ] || [ "$EN" = "true" ]; then
+          mkdir -p /etc/tailscale
+          /etc/init.d/tailscale enable >/dev/null 2>&1
+          /etc/init.d/tailscale start >/dev/null 2>&1
+          i=0
+          while [ "$i" -lt 4 ] && [ ! -S /var/run/tailscale/tailscaled.sock ]; do
+            sleep 1
+            i=$((i + 1))
+          done
+          tailscale up </dev/null >/dev/null 2>&1 &
+          sleep 1
+        else
+          tailscale down </dev/null >/dev/null 2>&1
+          /etc/init.d/tailscale stop >/dev/null 2>&1
+        fi
+        echo '{"ok":true}'
+        ;;
+      exitnode)
+        ADV="$(printf '%s' "$INPUT" | jsonfilter -e '@.advertise' 2>/dev/null)"
+        if [ "$ADV" = "1" ] || [ "$ADV" = "true" ]; then
+          tailscale set --advertise-exit-node=true </dev/null >/dev/null 2>&1
+        else
+          tailscale set --advertise-exit-node=false </dev/null >/dev/null 2>&1
+        fi
+        echo '{"ok":true}'
+        ;;
+    esac
+    ;;
+esac
+EOF
+chmod 755 /usr/libexec/rpcd/omarchy-tailscale
+
+cat << 'EOF' > /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json
+{
+  "luci-omarchy-tailscale": {
+    "description": "Allow Omarchy UI to control Tailscale",
+    "read": { "ubus": { "omarchy-tailscale": [ "status" ] } },
+    "write": { "ubus": { "omarchy-tailscale": [ "toggle", "exitnode" ] } }
+  }
+}
+EOF
+
+# 2. AdGuard Home auth header (chmod 600, base64 only via ucode) + RPCD handler & ACL
+cat << 'EOF' > /tmp/b64.uc
+const t="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const s=getenv("AG_USER")+":"+getenv("AG_PASS");
+let o="";
+for (let i=0; i<length(s); i+=3) {
+  let a=ord(s,i), b=i+1<length(s)?ord(s,i+1):0;
+  let c=i+2<length(s)?ord(s,i+2):0, n=(a<<16)|(b<<8)|c;
+  o+=substr(t,(n>>18)&63,1)+substr(t,(n>>12)&63,1);
+  o+=(i+1<length(s)?substr(t,(n>>6)&63,1):"=");
+  o+=(i+2<length(s)?substr(t,n&63,1):"=");
+}
+print(o);
+EOF
+export AG_USER="YOUR_ADGUARD_USER"
+export AG_PASS="YOUR_ADGUARD_PASSWORD"
+printf "AG_B64='%s'\n" "$(ucode /tmp/b64.uc)" > /etc/adguardhome/rpcd.auth
+chmod 600 /etc/adguardhome/rpcd.auth
+rm -f /tmp/b64.uc
+unset AG_USER AG_PASS
+
+cat << 'EOF' > /usr/libexec/rpcd/omarchy-adguard
+#!/bin/sh
+. /usr/share/libubox/jshn.sh
+[ -f /etc/adguardhome/rpcd.auth ] && . /etc/adguardhome/rpcd.auth
+
+ag_get() {
+  if [ -n "${AG_B64:-}" ]; then
+    uclient-fetch -q -T 3 --header="Authorization: Basic $AG_B64" -O - "http://127.0.0.1:8080$1" 2>/dev/null
+  else
+    uclient-fetch -q -T 3 --user="${AG_USER:-}" --password="${AG_PASS:-}" -O - "http://127.0.0.1:8080$1" 2>/dev/null
+  fi
+}
+
+ag_post() {
+  if [ -n "${AG_B64:-}" ]; then
+    uclient-fetch -q -T 3 --header="Authorization: Basic $AG_B64" \
+      --header='Content-Type: application/json' --post-data="$2" -O - "http://127.0.0.1:8080$1" 2>/dev/null
+  else
+    uclient-fetch -q -T 3 --user="${AG_USER:-}" --password="${AG_PASS:-}" \
+      --header='Content-Type: application/json' --post-data="$2" -O - "http://127.0.0.1:8080$1" 2>/dev/null
+  fi
+}
+
+read_status() {
+  if ! pidof AdGuardHome >/dev/null 2>&1; then
+    RUN=0; PROT=0; return
+  fi
+  RAW="$(ag_get /control/status)"
+  P_RAW="$(printf '%s' "$RAW" | jsonfilter -e '@.protection_enabled' 2>/dev/null)"
+  case "$P_RAW" in
+    1|true) RUN=1; PROT=1 ;;
+    0|false) RUN=1; PROT=0 ;;
+    *) RUN=0; PROT=0 ;;
+  esac
+}
+
+dump_status() {
+  json_init
+  json_add_boolean "running" "$RUN"
+  json_add_boolean "protection" "$PROT"
+  json_dump
+}
+
+case "$1" in
+  list)
+    echo '{"status":{},"toggle":{"enable":true}}'
+    ;;
+  call)
+    read -r INPUT
+    case "$2" in
+      status)
+        read_status; dump_status ;;
+      toggle)
+        EN="$(printf '%s' "$INPUT" | jsonfilter -e '@.enable' 2>/dev/null)"
+        if [ "$EN" = "1" ] || [ "$EN" = "true" ]; then
+          WANT_BOOL="true"; WANT_INT=1
+        else
+          WANT_BOOL="false"; WANT_INT=0
+        fi
+        ag_post /control/protection "{\"enabled\":$WANT_BOOL}" >/dev/null
+        read_status
+        if [ "$RUN" -eq 1 ] && [ "$PROT" -ne "$WANT_INT" ]; then
+          ag_post /control/dns_config "{\"protection_enabled\":$WANT_BOOL}" >/dev/null
+          read_status
+        fi
+        dump_status
+        ;;
+    esac
+    ;;
+esac
+EOF
+chmod 755 /usr/libexec/rpcd/omarchy-adguard
+
+cat << 'EOF' > /usr/share/rpcd/acl.d/luci-omarchy-adguard.json
+{
+  "luci-omarchy-adguard": {
+    "description": "Allow Omarchy UI to toggle AdGuard Home",
+    "read": { "ubus": { "omarchy-adguard": [ "status" ] } },
+    "write": { "ubus": { "omarchy-adguard": [ "toggle" ] } }
+  }
+}
+EOF
+
+# 3. Preserve RPCD handlers across Attended Sysupgrade & activate
+for f in \
+  /usr/libexec/rpcd/omarchy-tailscale \
+  /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json \
+  /etc/adguardhome/rpcd.auth \
+  /usr/libexec/rpcd/omarchy-adguard \
+  /usr/share/rpcd/acl.d/luci-omarchy-adguard.json; do
+  grep -q "$f" /etc/sysupgrade.conf || echo "$f" >> /etc/sysupgrade.conf
+done
+
+/etc/init.d/rpcd restart
+sleep 1
+ubus call omarchy-tailscale status
+ubus call omarchy-adguard status
