@@ -99,11 +99,18 @@ grep -q "/etc/init.d/net-led" /etc/sysupgrade.conf || echo "/etc/init.d/net-led"
 C. HARDWARE OFFLOADING, WED, PACKET STEERING, WI-FI 6 & KERNEL TUNING
 ------------------------------------------------------------------------
 # Replace 'IN' with your 2-letter country code if outside India
+# Power note: Use a clean 12V 2A+ PSU (under-rated 12V adapters cause brownout resets with empty pstore).
 uci set firewall.@defaults[0].flow_offloading='1'
 uci set firewall.@defaults[0].flow_offloading_hw='1'
 uci commit firewall
 
-grep -q "wed_enable=Y" /etc/modules.conf || echo "options mt7915e wed_enable=Y" >> /etc/modules.conf
+# Recommended for 100-300 Mbps max stability on OpenWrt 25.12.6 (avoids MT7986 WED watchdog resets):
+if grep -q "wed_enable=" /etc/modules.conf 2>/dev/null; then
+  sed -i 's/wed_enable=.*/wed_enable=N/' /etc/modules.conf
+else
+  echo "options mt7915e wed_enable=N" >> /etc/modules.conf
+fi
+# Optional for high-Mbps Wi-Fi testing (monitor uptime): set wed_enable=Y instead
 
 uci set network.globals.packet_steering='1'
 uci set network.wan.peerdns='0'
@@ -119,18 +126,23 @@ uci commit network
 uci set wireless.radio0.country='IN'
 uci set wireless.radio0.channel='1'
 uci set wireless.radio0.htmode='HE20'
-uci set wireless.default_radio0.encryption='sae-mixed'
+uci set wireless.radio0.txpower='20'
+uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.ocv='0'
+uci set wireless.default_radio0.disassoc_low_ack='0'
 uci set wireless.radio1.country='IN'
 uci set wireless.radio1.channel='149'
 uci set wireless.radio1.htmode='HE80'
-uci set wireless.default_radio1.encryption='sae-mixed'
+uci set wireless.radio1.txpower='23'
+uci set wireless.default_radio1.encryption='psk2'
+uci set wireless.default_radio1.ocv='0'
+uci set wireless.default_radio1.disassoc_low_ack='0'
 uci commit wireless
 
 grep -q "vm.min_free_kbytes=16384" /etc/sysctl.conf || cat << 'EOF' >> /etc/sysctl.conf
 vm.min_free_kbytes=16384
-net.netfilter.nf_conntrack_udp_timeout=30
-net.netfilter.nf_conntrack_udp_timeout_stream=60
+net.netfilter.nf_conntrack_udp_timeout=120
+net.netfilter.nf_conntrack_udp_timeout_stream=180
 EOF
 sysctl -p
 reboot
@@ -309,13 +321,13 @@ H. OPTIONAL: FRONTEND-ONLY OMARCHY LUCI THEME + CUSTOM DOCK
 #     instead of OpenWrt 25.12.6's /usr/share/ucode/luci/template/themes/.
 # Installing ONLY the frontend (~7.8 MB total, 0 MB idle RAM) keeps routing/DNS/offload untouched.
 
-# 1. In Windows PowerShell (on PC):
-#   Invoke-WebRequest -Uri "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/refs/heads/master.tar.gz" -OutFile "$HOME\Desktop\omarchy.tar.gz"
+# 1. In Windows PowerShell (or on router), download tarball pinned to verified commit 7c90580 & copy to /tmp:
+#   Invoke-WebRequest -Uri "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/7c90580340f3fce71394eb377cdd9f85717bae9f.tar.gz" -OutFile "$HOME\Desktop\omarchy.tar.gz"
 #   scp -O "$HOME\Desktop\omarchy.tar.gz" root@192.168.1.1:/tmp/omarchy.tar.gz
 
 # 2. In router SSH:
 mkdir -p /tmp/omarchy_src && tar -xzf /tmp/omarchy.tar.gz -C /tmp/omarchy_src
-SRC="/tmp/omarchy_src/luci-theme-omarchy-personal-master"
+SRC="/tmp/omarchy_src/luci-theme-omarchy-personal-7c90580340f3fce71394eb377cdd9f85717bae9f"
 
 cp -a "$SRC/htdocs/luci-static/." /www/luci-static/
 cp -a "$SRC/ucode/template/themes/." /usr/share/ucode/luci/template/themes/
@@ -604,7 +616,10 @@ cat << 'EOF' > /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json
 }
 EOF
 
-# 2. AdGuard Home auth header (chmod 600, base64 only via ucode) + RPCD handler & ACL
+# 2. AdGuard Home auth header (chmod 600 base64 via ucode) + RPCD handler & ACL
+# SECURITY NOTE: /etc/adguardhome/rpcd.auth holds Base64(user:pass) for localhost HTTP Basic auth.
+# Intentionally NOT added to /etc/sysupgrade.conf so cloud backup .tar.gz archives never contain it.
+mkdir -p /etc/adguardhome
 cat << 'EOF' > /tmp/b64.uc
 const t="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const s=getenv("AG_USER")+":"+getenv("AG_PASS");
@@ -709,10 +724,10 @@ cat << 'EOF' > /usr/share/rpcd/acl.d/luci-omarchy-adguard.json
 EOF
 
 # 3. Preserve RPCD handlers across Attended Sysupgrade & activate
+# (Omits /etc/adguardhome/rpcd.auth on purpose so Base64 auth isn't exported into cloud backups)
 for f in \
   /usr/libexec/rpcd/omarchy-tailscale \
   /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json \
-  /etc/adguardhome/rpcd.auth \
   /usr/libexec/rpcd/omarchy-adguard \
   /usr/share/rpcd/acl.d/luci-omarchy-adguard.json; do
   grep -q "$f" /etc/sysupgrade.conf || echo "$f" >> /etc/sysupgrade.conf
