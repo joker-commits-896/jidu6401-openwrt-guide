@@ -253,7 +253,7 @@
     <div class="cover-badge">Complete Configuration &amp; Maintenance Guide</div>
     <h1>JioRouter AX6000 (JIDU6401)<br>OpenWrt 25.12.6 Field Manual</h1>
     <p class="cover-sub">
-      Hardened, offloaded &amp; memory-tuned setup: factory EEPROM backup, custom Green/Yellow/Red LED, HWNAT + WED + kernel DMA/conntrack tuning, AdGuard Home (90 MiB cap, DNSSEC, two-strike failover), and Tailscale 5G ad-blocking.
+      Hardened, offloaded &amp; memory-tuned setup: factory EEPROM backup, custom Green/Yellow/Red LED, PPE HWNAT + kernel DMA/conntrack tuning, stable Wi-Fi 6 (<code>psk2</code>), AdGuard Home (90 MiB cap, DNSSEC, two-strike failover), and Tailscale 5G ad-blocking.
     </p>
 
     <div class="cover-img-wrap">
@@ -273,8 +273,8 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">Wireless &amp; Offload</div>
-        <div class="stat-val">30 dBm</div>
-        <div class="stat-note">Ch 149 HE80 · HWNAT + WED (Y)</div>
+        <div class="stat-val">23 dBm</div>
+        <div class="stat-note">Ch 149 HE80 · HWNAT (PPE) + WED (N)</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">DNS &amp; Remote</div>
@@ -355,8 +355,8 @@
 
     <!-- Router internal boxes -->
     <rect x="222" y="50" width="301" height="44" rx="7" fill="#ffffff" stroke="#0284c7"/>
-    <text x="372" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">HWNAT + WED + Packet Steering ('1') + Sysctl</text>
-    <text x="372" y="83" text-anchor="middle" font-size="8.5" fill="#475569">wed_enable=Y · 16 MB DMA Reserve · UDP 30s/60s</text>
+    <text x="372" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">HWNAT (PPE) + Packet Steering ('1') + Sysctl</text>
+    <text x="372" y="83" text-anchor="middle" font-size="8.5" fill="#475569">wed_enable=N · 16 MB DMA Reserve · UDP 120s/180s</text>
 
     <!-- Middle row: AdGuard on LEFT, fw4 DNS Lockdown on RIGHT -->
     <rect x="222" y="108" width="143" height="72" rx="7" fill="#ffffff" stroke="#10b981"/>
@@ -385,12 +385,12 @@
     <!-- Client boxes -->
     <rect x="584" y="50" width="152" height="56" rx="7" fill="#ffffff" stroke="#10b981"/>
     <text x="660" y="69" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">OpenWrt 5 (5 GHz)</text>
-    <text x="660" y="84" text-anchor="middle" font-size="8.3" fill="#475569">Ch 149 · HE80 · 30 dBm</text>
-    <text x="660" y="97" text-anchor="middle" font-size="8.3" fill="#047857">sae-mixed · 114 Mbps</text>
+    <text x="660" y="84" text-anchor="middle" font-size="8.3" fill="#475569">Ch 149 · HE80 · 23 dBm</text>
+    <text x="660" y="97" text-anchor="middle" font-size="8.3" fill="#047857">psk2 (CCMP) · 114 Mbps</text>
 
     <rect x="584" y="120" width="152" height="54" rx="7" fill="#ffffff" stroke="#10b981"/>
     <text x="660" y="139" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">OpenWrt 2.4 &amp; LAN</text>
-    <text x="660" y="154" text-anchor="middle" font-size="8.3" fill="#475569">Ch 1 · HE20 · sae-mixed</text>
+    <text x="660" y="154" text-anchor="middle" font-size="8.3" fill="#475569">Ch 1 · HE20 · 20 dBm · psk2</text>
     <text x="660" y="167" text-anchor="middle" font-size="8.3" fill="#475569">ocv='0' · 4 &times; 1 Gbps LAN</text>
 
     <rect x="584" y="192" width="152" height="58" rx="7" fill="#ffffff" stroke="#f59e0b"/>
@@ -489,7 +489,7 @@
 <div class="page-break"></div>
 <h2><span class="sec-num">3.</span> Throughput, Wireless &amp; Stability Optimizations</h2>
 <p>
-  Alongside enabling MediaTek's hardware packet engines, kernel and memory refinements eliminate WPA3 transition disconnects, reserve emergency DMA RAM for WED, cap Go memory on 512 MB RAM, tighten UDP NAT timeouts, and prevent false watchdog triggers during filter reloads.
+  Alongside MediaTek's PPE hardware packet engine, these kernel, wireless, and power refinements eliminate WPA3 transition drops and <code>30 dBm</code> link asymmetry, avoid MT7986 WED watchdog lockups, keep <code>120s/180s</code> VPN-safe UDP timeouts, and prevent false watchdog triggers during filter reloads.
 </p>
 
 <table>
@@ -504,28 +504,28 @@
     </tr>
     <tr>
       <td><strong>WED (Wi-Fi Offload)</strong></td>
-      <td><code>options mt7915e wed_enable=Y</code> in <code>/etc/modules.conf</code></td>
-      <td>Offloads Wi-Fi-to-WAN traffic directly to hardware (verified active: <code>wed_enable = Y</code>).</td>
+      <td><code>options mt7915e wed_enable=N</code> in <code>/etc/modules.conf</code> (<code>Y</code> optional)</td>
+      <td>Keeps <code>mt798x</code> Wi-Fi rock-solid on OpenWrt 25.12.6 (avoids <code>mtk-wdt</code> resets on 5 GHz while still hitting full 114 Mbps via PPE).</td>
     </tr>
     <tr>
       <td><strong>Balanced Packet Steering</strong></td>
       <td><code>network.globals.packet_steering='1'</code></td>
-      <td>Distributes non-offloaded network processing across CPU cores without contending with WED IRQ threads.</td>
+      <td>Distributes non-offloaded network processing across CPU cores evenly.</td>
     </tr>
     <tr>
       <td><strong>5 GHz &amp; 2.4 GHz Wi-Fi 6</strong></td>
-      <td><code>country='IN'</code> · 5 GHz Ch <code>149</code> (<code>HE80</code>) · 2.4 GHz Ch <code>1</code> (<code>HE20</code>) · <code>encryption='sae-mixed'</code> · <code>ocv='0'</code> (2.4 GHz)</td>
-      <td>Avoids DFS radar drops, unlocks full <strong>30 dBm</strong> TX power, and prevents Android WPA3 transition handshake loops.</td>
+      <td><code>country='IN'</code> · Ch <code>149</code> (<code>HE80</code>, <code>23 dBm</code>) · Ch <code>1</code> (<code>HE20</code>, <code>20 dBm</code>) · <code>encryption='psk2'</code> · <code>ocv='0'</code> · <code>disassoc_low_ack='0'</code></td>
+      <td>Avoids DFS drops, stops Windows/Android WPA3 transition auth drops and <code>30 dBm</code> asymmetry/TX surges, and retains full 802.11ax speeds.</td>
     </tr>
     <tr>
-      <td><strong>Emergency DMA RAM Reserve</strong></td>
-      <td><code>vm.min_free_kbytes=16384</code> in <code>/etc/sysctl.conf</code></td>
-      <td>Keeps 16 MB of unfragmented RAM reserved for WED/hardware DMA allocations under burst traffic.</td>
+      <td><strong>Emergency DMA RAM &amp; Power</strong></td>
+      <td><code>vm.min_free_kbytes=16384</code> in <code>/etc/sysctl.conf</code> · Clean <code>12V 2A+</code> PSU</td>
+      <td>Keeps 16 MB unfragmented DMA RAM reserved; a solid <code>12V 2A+</code> PSU avoids brownout resets (which leave <code>pstore</code> empty).</td>
     </tr>
     <tr>
       <td><strong>Stream Conntrack Timeouts</strong></td>
-      <td><code>net.netfilter.nf_conntrack_udp_timeout=30</code><br><code>net.netfilter.nf_conntrack_udp_timeout_stream=60</code></td>
-      <td>Frees stale UDP tracking entries from the NAT flow table faster during streaming and traffic bursts.</td>
+      <td><code>net.netfilter.nf_conntrack_udp_timeout=120</code><br><code>net.netfilter.nf_conntrack_udp_timeout_stream=180</code></td>
+      <td>Prevents premature UDP state expiry for IPSec / Palo Alto GlobalProtect VPNs while keeping NAT cleanup disciplined.</td>
     </tr>
     <tr>
       <td><strong>Go Memory Caps &amp; Persistence</strong></td>
@@ -546,11 +546,11 @@
     <tr><th>Test / Check</th><th>Command or Tool</th><th>Observed Result</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>Wi-Fi Speedtest</strong></td><td><code>OpenWrt 5</code> (Ch 149, <code>HE80</code>, <code>30 dBm</code>)</td><td><strong>114 Mbps</strong> (100%+ of 100 Mbps ISP fiber plan)</td></tr>
-    <tr><td><strong>Bufferbloat (LAN / Wi-Fi)</strong></td><td><code>waveform.com/tools/bufferbloat</code></td><td><strong>Grade A</strong> (LAN) · <strong>Grade A+</strong> (Wi-Fi) with WED active (no SQM needed)</td></tr>
-    <tr><td><strong>Hardware Wi-Fi Offload</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code></td><td><strong><code>Y</code></strong> (WED active + <code>flow_offloading_hw='1'</code>)</td></tr>
+    <tr><td><strong>Wi-Fi Speedtest</strong></td><td><code>OpenWrt 5</code> (Ch 149, <code>HE80</code>, <code>23 dBm</code>, <code>psk2</code>)</td><td><strong>114 Mbps</strong> (100%+ of 100 Mbps ISP fiber plan; <code>0</code> disconnects across 3h 51m+ test)</td></tr>
+    <tr><td><strong>Bufferbloat (LAN / Wi-Fi)</strong></td><td><code>waveform.com/tools/bufferbloat</code></td><td><strong>Grade A</strong> (LAN) · <strong>Grade A+</strong> (Wi-Fi) (no SQM needed)</td></tr>
+    <tr><td><strong>Hardware Offload &amp; WED</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code></td><td><strong><code>N</code></strong> (stable default) + <code>flow_offloading_hw='1'</code> active (<code>0.00–0.33</code> load)</td></tr>
     <tr><td><strong>Available System Memory</strong></td><td><code>free -m</code></td><td><strong>~336,160 KB (~328 MB)</strong> available out of 495,728 KB</td></tr>
-    <tr><td><strong>Emergency RAM &amp; Conntrack</strong></td><td><code>sysctl vm.min_free_kbytes</code></td><td><code>16384</code> (16 MB reserved) · UDP timeouts <code>30s / 60s</code></td></tr>
+    <tr><td><strong>Emergency RAM &amp; Conntrack</strong></td><td><code>sysctl vm.min_free_kbytes</code></td><td><code>16384</code> (16 MB reserved) · UDP timeouts <code>120s / 180s</code></td></tr>
     <tr><td><strong>DNS Hijack Enforcement</strong></td><td><code>nslookup doubleclick.net 8.8.8.8</code> (PC)</td><td>Blocked to <strong><code>0.0.0.0</code> / <code>::</code></strong></td></tr>
     <tr><td><strong>Ad-Blocking &amp; Remote 5G</strong></td><td>Online DNS Test · Tailscale on 5G</td><td><strong>95%</strong> DNS block rate · Ads blocked on 5G · Watchdog active</td></tr>
   </tbody>
@@ -632,7 +632,7 @@
 <ul>
   <li><strong>Web Interfaces:</strong> LuCI at <code>http://192.168.1.1</code> · AdGuard Home at <code>http://192.168.1.1:8080</code> (logs 24h / stats 7d).</li>
   <li><strong>Two-Strike Failover:</strong> After a <strong>30s boot grace period</strong> (so AdGuard can finish loading blocklists), <code>dns-watchdog</code> checks <code>127.0.0.1:53</code> every 15s while <code>1.1.1.1</code> pings, testing twice (5s apart) to ignore filter reloads. If AdGuard still fails after a restart (+8s grace), it shifts <code>dnsmasq</code> to port <code>53</code> so household internet stays online. Check with <code>logread | grep dns-watchdog</code>.</li>
-  <li><strong>Browser Layer:</strong> DNS achieves <strong>95%</strong> blocking; pair with <strong>Firefox + uBlock Origin</strong> or <strong>Brave</strong> (and <strong>SmartTube</strong> on Android TV) for same-domain YouTube/Instagram &amp; cosmetic ads.</li>
+  <li><strong>Browser Layer &amp; Operational Rule:</strong> DNS achieves <strong>95%</strong> blocking; pair with <strong>Firefox + uBlock Origin</strong> or <strong>Brave</strong>. <strong>Never stop AdGuard manually</strong> while <code>Intercept-DNS</code> is active (DNS would go nowhere)&mdash;use Quick Panel <strong>Pause</strong> or Query Log <strong>Unblock</strong> instead.</li>
 </ul>
 
 <h2><span class="sec-num">5.</span> Remote VPN &amp; 5G Ad Blocking (Tailscale)</h2>
@@ -650,8 +650,8 @@
 <div class="callout amber">
   <strong>What We Did vs. What We Skipped (and Why):</strong>
   <ul>
-    <li><strong>Installed (Frontend Only · 7.8 MB flash, 0 MB idle RAM):</strong> Copied <code>htdocs/luci-static/</code>, <code>ucode/template/themes/</code> (into OpenWrt 25.12.6's actual <code>/usr/share/ucode/luci/template/themes/</code> path), and <code>30_luci-theme-omarchy</code>; preserved Linux symlinks; patched <code>omarchy-dock.js</code> to open <code>Overview</code>, <code>Wi-Fi 6</code>, <code>Firewall</code>, <code>System Log</code>, <code>Sysupgrade</code>, and <code>AdGuard :8080</code>.</li>
-    <li><strong>Added Tailscale LuCI Page &amp; Cron-Free Quick Panel RPCDs:</strong> Installed <code>luci-app-tailscale-community</code> (so <em>Tailscale Settings &rarr;</em> opens <code>Services &rarr; Tailscale</code> cleanly instead of 404) and optional <code>/usr/libexec/rpcd/</code> handlers (<code>guestwifi</code>, <code>omarchy-tailscale</code>, <code>omarchy-adguard</code>) so all 4 Quick Panel tiles and the top-bar Tailscale popover work natively.</li>
+    <li><strong>Installed (Frontend Only · 7.8 MB flash, 0 MB idle RAM, Pinned <code>7c90580</code>):</strong> Copied <code>htdocs/luci-static/</code>, <code>ucode/template/themes/</code> (into OpenWrt 25.12.6's actual <code>/usr/share/ucode/luci/template/themes/</code> path), and <code>30_luci-theme-omarchy</code> from commit <code>7c90580</code>; preserved Linux symlinks; patched <code>omarchy-dock.js</code> to open <code>Overview</code>, <code>Wi-Fi 6</code>, <code>Firewall</code>, <code>System Log</code>, <code>Sysupgrade</code>, and <code>AdGuard :8080</code>.</li>
+    <li><strong>Added Tailscale LuCI Page &amp; Cron-Free Quick Panel RPCDs:</strong> Installed <code>luci-app-tailscale-community</code> (so <em>Tailscale Settings &rarr;</em> opens <code>Services &rarr; Tailscale</code> cleanly instead of 404) and optional <code>/usr/libexec/rpcd/</code> handlers (<code>guestwifi</code>, <code>omarchy-tailscale</code>, <code>omarchy-adguard</code>) so all 4 Quick Panel tiles and the top-bar Tailscale popover work natively. <em>(<code>/etc/adguardhome/rpcd.auth</code> is kept local at <code>chmod 600</code> and omitted from <code>/etc/sysupgrade.conf</code> cloud backups.)</em></li>
     <li><strong>Skipped <code>--doh</code>:</strong> Rewires DNS to <code>dnsmasq :53 &rarr; AdGuard :5353 &rarr; https-dns-proxy :5053/:5054</code>, which breaks our <code>AdGuard :53</code> + <code>dnsmasq :54</code> + <code>dns-watchdog</code> failover design.</li>
     <li><strong>Skipped <code>--packages</code> &amp; <code>--bbr</code>:</strong> Installs <code>sqm-scripts</code>, <code>miniupnpd-nftables</code>, <code>usteer</code>, and <code>kmod-tcp-bbr</code>&mdash;unnecessary and conflicting on a router already hitting 114 Mbps and Bufferbloat A / A+ with HWNAT + WED.</li>
     <li><strong>Skipped <code>install.sh</code> &amp; <code>setup/apps/</code>:</strong> Avoids extra cron jobs (<code>health.sh</code>, <code>guestwifi.sh</code>) and incorrect <code>/usr/share/ucode/template/</code> paths. <em>(Use Sections 8H &amp; 8I for clean cron-free RPCD backends, or revert to Bootstrap anytime in 1 command.)</em></li>
@@ -672,10 +672,10 @@
   </thead>
   <tbody>
     <tr><td><strong>SSH into router</strong></td><td><code>ssh root@192.168.1.1</code> (from Windows PowerShell or Termux)</td></tr>
-    <tr><td><strong>Check WED offload active</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code> (should print <code>Y</code>)</td></tr>
+    <tr><td><strong>Check WED state</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code> (<code>N</code> default for max stability; <code>Y</code> optional)</td></tr>
     <tr><td><strong>Check 16 MB DMA reserve</strong></td><td><code>sysctl vm.min_free_kbytes &amp;&amp; grep "min_free_kbytes" /etc/sysctl.conf</code></td></tr>
     <tr><td><strong>Check Wi-Fi channels &amp; power</strong></td><td><code>iwinfo</code></td></tr>
-    <tr><td><strong>Restart core services</strong></td><td><code>/etc/init.d/adguardhome restart</code> · <code>/etc/init.d/tailscale restart</code> · <code>/etc/init.d/dns-watchdog restart</code> · <code>/etc/init.d/net-led restart</code></td></tr>
+    <tr><td><strong>Restart core services</strong></td><td><code>/etc/init.d/adguardhome restart</code> · <code>/etc/init.d/tailscale restart</code> · <code style="white-space:nowrap">/etc/init.d/dns-watchdog restart</code> · <code style="white-space:nowrap">/etc/init.d/net-led restart</code></td></tr>
     <tr><td><strong>Check DNS Watchdog log</strong></td><td><code>logread | grep dns-watchdog</code> (checks if failover ever triggered)</td></tr>
     <tr><td><strong>Restore AdGuard after failover</strong></td><td><code>uci set dhcp.@dnsmasq[0].port='54' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart &amp;&amp; /etc/init.d/adguardhome start</code></td></tr>
     <tr><td><strong>Check free space &amp; RAM</strong></td><td><code>df -h /overlay &amp;&amp; free -m</code></td></tr>
@@ -789,12 +789,17 @@ grep -q "/usr/bin/net-led.sh" /etc/sysupgrade.conf || echo "/usr/bin/net-led.sh"
 grep -q "/etc/init.d/net-led" /etc/sysupgrade.conf || echo "/etc/init.d/net-led" &gt;&gt; /etc/sysupgrade.conf</pre>
 
 <h3>C. Hardware Offloading, WED, Packet Steering, Wi-Fi 6 &amp; Kernel Tuning</h3>
-<pre># Replace 'IN' with your 2-letter country code if outside India
+<pre># Replace 'IN' with your 2-letter country code; power via clean 12V 2A+ PSU
 uci set firewall.@defaults[0].flow_offloading='1'
 uci set firewall.@defaults[0].flow_offloading_hw='1'
 uci commit firewall
 
-grep -q "wed_enable=Y" /etc/modules.conf || echo "options mt7915e wed_enable=Y" &gt;&gt; /etc/modules.conf
+# wed_enable=N avoids MT7986 WED watchdog resets while keeping 114 Mbps PPE offload (Y optional)
+if grep -q "wed_enable=" /etc/modules.conf 2&gt;/dev/null; then
+  sed -i 's/wed_enable=.*/wed_enable=N/' /etc/modules.conf
+else
+  echo "options mt7915e wed_enable=N" &gt;&gt; /etc/modules.conf
+fi
 
 uci set network.globals.packet_steering='1'
 uci set network.wan.peerdns='0'
@@ -810,18 +815,23 @@ uci commit network
 uci set wireless.radio0.country='IN'
 uci set wireless.radio0.channel='1'
 uci set wireless.radio0.htmode='HE20'
-uci set wireless.default_radio0.encryption='sae-mixed'
+uci set wireless.radio0.txpower='20'
+uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.ocv='0'
+uci set wireless.default_radio0.disassoc_low_ack='0'
 uci set wireless.radio1.country='IN'
 uci set wireless.radio1.channel='149'
 uci set wireless.radio1.htmode='HE80'
-uci set wireless.default_radio1.encryption='sae-mixed'
+uci set wireless.radio1.txpower='23'
+uci set wireless.default_radio1.encryption='psk2'
+uci set wireless.default_radio1.ocv='0'
+uci set wireless.default_radio1.disassoc_low_ack='0'
 uci commit wireless
 
 grep -q "vm.min_free_kbytes=16384" /etc/sysctl.conf || cat &lt;&lt; 'EOF' &gt;&gt; /etc/sysctl.conf
 vm.min_free_kbytes=16384
-net.netfilter.nf_conntrack_udp_timeout=30
-net.netfilter.nf_conntrack_udp_timeout_stream=60
+net.netfilter.nf_conntrack_udp_timeout=120
+net.netfilter.nf_conntrack_udp_timeout_stream=180
 EOF
 sysctl -p
 reboot</pre>
@@ -880,7 +890,8 @@ sleep 30
 
 while true; do
 	if [ "$(uci -q get dhcp.@dnsmasq[0].port)" = "54" ] &amp;&amp; ping -c 1 -W 2 1.1.1.1 &gt;/dev/null 2&gt;&amp;1; then
-		if ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1 &amp;&amp; sleep 5 &amp;&amp; ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1; then
+		if ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1 &amp;&amp; sleep 5 &amp;&amp; \
+		   ! nslookup one.one.one.one 127.0.0.1 &gt;/dev/null 2&gt;&amp;1; then
 			logger -t dns-watchdog "AdGuard DNS unresponsive, attempting restart..."
 			/etc/init.d/adguardhome restart
 			sleep 8
@@ -915,23 +926,28 @@ chmod +x /etc/init.d/dns-watchdog
 /etc/init.d/dns-watchdog enable
 /etc/init.d/dns-watchdog start
 
-grep -q "/usr/bin/dns-watchdog.sh" /etc/sysupgrade.conf || echo "/usr/bin/dns-watchdog.sh" &gt;&gt; /etc/sysupgrade.conf
-grep -q "/etc/init.d/dns-watchdog" /etc/sysupgrade.conf || echo "/etc/init.d/dns-watchdog" &gt;&gt; /etc/sysupgrade.conf</pre>
+for f in /usr/bin/dns-watchdog.sh /etc/init.d/dns-watchdog; do
+  grep -q "$f" /etc/sysupgrade.conf || echo "$f" &gt;&gt; /etc/sysupgrade.conf
+done</pre>
 
 <div class="page-break"></div>
 <h3>F. Tailscale VPN (Memory-Capped &amp; Upgrade-Safe via BusyBox awk)</h3>
 <pre>apk update
 apk add tailscale luci-app-tailscale-community
 
-# Apply 50 MiB Go memory limit cleanly with awk after TS_DEBUG_FIREWALL_MODE (BusyBox-safe, space-indented)
+# Apply 50 MiB Go memory limit cleanly with awk after TS_DEBUG_FIREWALL_MODE (BusyBox-safe)
 if ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
-  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; chmod +x /etc/init.d/tailscale
+  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' \
+    /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; \
+    chmod +x /etc/init.d/tailscale
 fi
 
 # Persist 50 MiB limit across Attended Sysupgrade via /etc/rc.local
 cat &lt;&lt; 'EOF' &gt; /etc/rc.local
 if [ -f /etc/init.d/tailscale ] &amp;&amp; ! grep -q "GOMEMLIMIT=50MiB" /etc/init.d/tailscale; then
-  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; chmod +x /etc/init.d/tailscale &amp;&amp; /etc/init.d/tailscale restart
+  awk '/TS_DEBUG_FIREWALL_MODE/{print; print "  procd_append_param env GOMEMLIMIT=50MiB"; next}1' \
+    /etc/init.d/tailscale &gt; /tmp/ts.tmp &amp;&amp; mv /tmp/ts.tmp /etc/init.d/tailscale &amp;&amp; \
+    chmod +x /etc/init.d/tailscale &amp;&amp; /etc/init.d/tailscale restart
 fi
 exit 0
 EOF
@@ -969,13 +985,14 @@ tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
 <div class="page-break"></div>
 <h3>G. Optional: Frontend-Only Omarchy Theme + Custom Dock</h3>
 <p>Source: <code>https://github.com/Kickskii/luci-theme-omarchy-personal</code> (skips <code>install.sh</code>, <code>--packages</code>, <code>--doh</code>, <code>--bbr</code>, and <code>setup/apps/</code> to keep HWNAT/WED and AdGuard intact).</p>
-<pre style="font-size: 7.3pt; line-height: 1.27; padding: 7px 10px;"># 1. In Windows PowerShell (or curl on router), download tarball &amp; copy to /tmp:
-#   Invoke-WebRequest -Uri "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/refs/heads/master.tar.gz" -OutFile "$HOME\Desktop\omarchy.tar.gz"
+<pre style="font-size: 6.1pt; line-height: 1.18; padding: 6px 9px;"># 1. In Windows PowerShell (or uclient-fetch on router), fetch pinned commit 7c90580 &amp; copy to /tmp:
+#   $url = "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/7c90580340f3fce71394eb377cdd9f85717bae9f.tar.gz"
+#   Invoke-WebRequest -Uri $url -OutFile "$HOME\Desktop\omarchy.tar.gz"
 #   scp -O "$HOME\Desktop\omarchy.tar.gz" root@192.168.1.1:/tmp/omarchy.tar.gz
 
 # 2. In router SSH: extract &amp; install ONLY frontend theme files (~7.8 MB)
 mkdir -p /tmp/omarchy_src &amp;&amp; tar -xzf /tmp/omarchy.tar.gz -C /tmp/omarchy_src
-SRC="/tmp/omarchy_src/luci-theme-omarchy-personal-master"
+SRC="/tmp/omarchy_src/luci-theme-omarchy-personal-7c90580340f3fce71394eb377cdd9f85717bae9f"
 
 cp -a "$SRC/htdocs/luci-static/." /www/luci-static/
 cp -a "$SRC/ucode/template/themes/." /usr/share/ucode/luci/template/themes/
@@ -1003,14 +1020,16 @@ awk '
 }
 skip &amp;&amp; /\{ sep: true \},/ { skip=0; print; next }
 !skip { print }
-' /www/luci-static/resources/omarchy-dock.js &gt; /tmp/dock.tmp &amp;&amp; mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
+' /www/luci-static/resources/omarchy-dock.js &gt; /tmp/dock.tmp &amp;&amp; \
+  mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
 
 awk '
 /if \(this\.activeWin &amp;&amp; !this\.backdrop\.hidden &amp;&amp; this\.activeWin\.dockId === spec\.id\)/ {
 	print "\t\tif (spec.external) { window.open(spec.external, '\''_blank'\'', '\''noopener'\''); return; }"
 }
 { print }
-' /www/luci-static/resources/omarchy-dock.js &gt; /tmp/dock.tmp &amp;&amp; mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
+' /www/luci-static/resources/omarchy-dock.js &gt; /tmp/dock.tmp &amp;&amp; \
+  mv /tmp/dock.tmp /www/luci-static/resources/omarchy-dock.js
 
 chmod 755 /etc/uci-defaults/30_luci-theme-omarchy
 sh /etc/uci-defaults/30_luci-theme-omarchy
@@ -1105,12 +1124,12 @@ uci commit wireless
 
 <div class="page-break"></div>
 <p style="page-break-after: avoid;"><strong>2. Keep <code>phy0-ap1</code> in <code>flowtable ft</code> + Wire Omarchy Quick Panel "Guest Wi-Fi" tile (cron-free):</strong></p>
-<pre style="font-size: 7.3pt; line-height: 1.26; padding: 7px 10px;"># Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working after toggles/reboots)
+<pre style="font-size: 6.7pt; line-height: 1.18; padding: 6px 10px;"># Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working)
 cat &lt;&lt; 'EOF' &gt; /etc/hotplug.d/net/99-guest-fw4
-[ "$ACTION" = "add" ] &amp;&amp; [ "$INTERFACE" = "phy0-ap1" ] &amp;&amp; (sleep 2; /etc/init.d/firewall reload) &gt;/dev/null 2&gt;&amp;1 &amp;
+[ "$ACTION" = "add" ] &amp;&amp; [ "$INTERFACE" = "phy0-ap1" ] &amp;&amp; \
+  (sleep 2; /etc/init.d/firewall reload) &gt;/dev/null 2&gt;&amp;1 &amp;
 EOF
 chmod 644 /etc/hotplug.d/net/99-guest-fw4
-grep -q "/etc/hotplug.d/net/99-guest-fw4" /etc/sysupgrade.conf || echo "/etc/hotplug.d/net/99-guest-fw4" &gt;&gt; /etc/sysupgrade.conf
 
 mkdir -p /usr/libexec/rpcd
 cat &lt;&lt; 'EOF' &gt; /usr/libexec/rpcd/guestwifi
@@ -1122,7 +1141,11 @@ call)
 if [ "$2" = "status" ]; then st
 elif [ "$2" = "power" ]; then
 read -r inp
-if printf '%s' "$inp" | grep -Eq '"on":[[:space:]]*(true|1)'; then uci set wireless.guest_radio0.disabled='0'; else uci set wireless.guest_radio0.disabled='1'; fi
+if printf '%s' "$inp" | grep -Eq '"on":[[:space:]]*(true|1)'; then
+  uci set wireless.guest_radio0.disabled='0'
+else
+  uci set wireless.guest_radio0.disabled='1'
+fi
 uci commit wireless
 wifi reload &gt;/dev/null 2&gt;&amp;1
 st
@@ -1132,26 +1155,27 @@ EOF
 chmod 755 /usr/libexec/rpcd/guestwifi
 
 cat &lt;&lt; 'EOF' &gt; /usr/share/rpcd/acl.d/luci-guestwifi.json
-{"luci-guestwifi":{"description":"Allow toggling isolated Guest Wi-Fi from Omarchy Quick Panel","read":{"ubus":{"guestwifi":["status"]}},"write":{"ubus":{"guestwifi":["power"]}}}}
+{"luci-guestwifi":{"description":"Allow Guest Wi-Fi toggle","read":{"ubus":{"guestwifi":["status"]}},"write":{"ubus":{"guestwifi":["power"]}}}}
 EOF
 
-grep -q "/usr/libexec/rpcd/guestwifi" /etc/sysupgrade.conf || echo "/usr/libexec/rpcd/guestwifi" &gt;&gt; /etc/sysupgrade.conf
-grep -q "/usr/share/rpcd/acl.d/luci-guestwifi.json" /etc/sysupgrade.conf || echo "/usr/share/rpcd/acl.d/luci-guestwifi.json" &gt;&gt; /etc/sysupgrade.conf
+for f in /etc/hotplug.d/net/99-guest-fw4 /usr/libexec/rpcd/guestwifi /usr/share/rpcd/acl.d/luci-guestwifi.json; do
+  grep -q "$f" /etc/sysupgrade.conf || echo "$f" &gt;&gt; /etc/sysupgrade.conf
+done
 
 /etc/init.d/rpcd restart
 sleep 1
 ubus call guestwifi status
 
 # QR Code Sharing &amp; Quick Management:
-#   - Join 'OpenWrt Guest' once on your phone -&gt; Wi-Fi Settings -&gt; Share / QR Code -&gt; screenshot/print for guests.
-#   - Rotate guest password anytime:  uci set wireless.guest_radio0.key='NewGuestPass' &amp;&amp; uci commit wireless &amp;&amp; wifi reload
-#   - Disable/Enable in SSH:          uci set wireless.guest_radio0.disabled='1' &amp;&amp; uci commit wireless &amp;&amp; wifi reload</pre>
+#   - Join 'OpenWrt Guest' once on phone -&gt; Wi-Fi Settings -&gt; Share / QR Code -&gt; print for guests.
+#   - Rotate guest password:  uci set wireless.guest_radio0.key='NewGuestPass' &amp;&amp; uci commit wireless &amp;&amp; wifi reload
+#   - Disable in SSH:         uci set wireless.guest_radio0.disabled='1' &amp;&amp; uci commit wireless &amp;&amp; wifi reload</pre>
 
 <div class="page-break"></div>
 <h3>I. Optional: Omarchy Tailscale &amp; AdGuard Home Quick Panel Backends</h3>
 <p>Wires the Omarchy top-bar <strong>Tailscale</strong> popover (<code>Connected</code> / <code>Needs Login</code> / <code>Stopped</code>, IP, Node, <code>Exit Node</code> toggle, and <em>Tailscale Settings &rarr;</em> via <code>luci-app-tailscale-community</code>) plus the Quick Panel <strong>Tailscale</strong> &amp; <strong>AdGuard Home</strong> tiles without cron scripts.</p>
 <p style="page-break-after: avoid;"><strong>1. Create <code>/usr/libexec/rpcd/omarchy-tailscale</code> &amp; LuCI ACL (space-indented for BusyBox ash):</strong></p>
-<pre style="font-size: 6.7pt; line-height: 1.15; padding: 5px 10px;">mkdir -p /usr/libexec/rpcd /usr/share/rpcd/acl.d
+<pre style="font-size: 6.4pt; line-height: 1.15; padding: 5px 9px;">mkdir -p /usr/libexec/rpcd /usr/share/rpcd/acl.d
 cat &lt;&lt; 'EOF' &gt; /usr/libexec/rpcd/omarchy-tailscale
 #!/bin/sh
 . /usr/share/libubox/jshn.sh
@@ -1169,7 +1193,8 @@ case "$1" in
           IP="$(printf '%s' "$TSJ" | jsonfilter -e '@.Self.TailscaleIPs[0]' 2&gt;/dev/null)"
           HOST="$(printf '%s' "$TSJ" | jsonfilter -e '@.Self.HostName' 2&gt;/dev/null)"
           AUTH_URL="$(printf '%s' "$TSJ" | jsonfilter -e '@.AuthURL' 2&gt;/dev/null)"
-          if tailscale debug prefs 2&gt;/dev/null | jsonfilter -e '@.AdvertiseRoutes[*]' 2&gt;/dev/null | grep -qE '^0\.0\.0\.0/0$|^::/0$'; then EXIT_NODE=1; else EXIT_NODE=0; fi
+          if tailscale debug prefs 2&gt;/dev/null | jsonfilter -e '@.AdvertiseRoutes[*]' 2&gt;/dev/null | \
+             grep -qE '^0\.0\.0\.0/0$|^::/0$'; then EXIT_NODE=1; else EXIT_NODE=0; fi
           [ "$BACKEND" = "Running" ] &amp;&amp; RUNNING=1 || RUNNING=0
           json_add_string "state" "$BACKEND"; json_add_boolean "running" "$RUNNING"
           json_add_string "ip" "${IP:-}"; json_add_string "hostname" "${HOST:-}"
@@ -1195,24 +1220,32 @@ case "$1" in
         echo '{"ok":true}' ;;
       exitnode)
         ADV="$(printf '%s' "$INPUT" | jsonfilter -e '@.advertise' 2&gt;/dev/null)"
-        if [ "$ADV" = "1" ] || [ "$ADV" = "true" ]; then tailscale set --advertise-exit-node=true &lt;/dev/null &gt;/dev/null 2&gt;&amp;1; else tailscale set --advertise-exit-node=false &lt;/dev/null &gt;/dev/null 2&gt;&amp;1; fi
+        if [ "$ADV" = "1" ] || [ "$ADV" = "true" ]; then
+          tailscale set --advertise-exit-node=true &lt;/dev/null &gt;/dev/null 2&gt;&amp;1
+        else
+          tailscale set --advertise-exit-node=false &lt;/dev/null &gt;/dev/null 2&gt;&amp;1
+        fi
         echo '{"ok":true}' ;;
     esac ;;
 esac
 EOF
 chmod 755 /usr/libexec/rpcd/omarchy-tailscale
 cat &lt;&lt; 'EOF' &gt; /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json
-{"luci-omarchy-tailscale":{"description":"Allow Omarchy UI to control Tailscale","read":{"ubus":{"omarchy-tailscale":["status"]}},"write":{"ubus":{"omarchy-tailscale":["toggle","exitnode"]}}}}
+{"luci-omarchy-tailscale":{"description":"Control Tailscale","read":{"ubus":{"omarchy-tailscale":["status"]}},"write":{"ubus":{"omarchy-tailscale":["toggle","exitnode"]}}}}
 EOF</pre>
 
 <div class="page-break"></div>
-<p style="page-break-after: avoid;"><strong>2. Create AdGuard Home auth header (<code>chmod 600</code> base64), <code>/usr/libexec/rpcd/omarchy-adguard</code>, ACL &amp; persist:</strong></p>
-<pre style="font-size: 6.7pt; line-height: 1.15; padding: 5px 10px;">cat &lt;&lt; 'EOF' &gt; /tmp/b64.uc
+<p style="page-break-after: avoid;"><strong>2. Create AdGuard auth header (<code>chmod 600</code> local-only), <code>/usr/libexec/rpcd/omarchy-adguard</code>, ACL &amp; persist:</strong></p>
+<pre style="font-size: 6.3pt; line-height: 1.14; padding: 5px 9px;"># Security Note: /etc/adguardhome/rpcd.auth stores Base64(user:pass) locally and is
+# intentionally omitted from /etc/sysupgrade.conf so cloud backups never expose credentials.
+mkdir -p /etc/adguardhome
+cat &lt;&lt; 'EOF' &gt; /tmp/b64.uc
 const t="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const s=getenv("AG_USER")+":"+getenv("AG_PASS"); let o="";
 for (let i=0; i&lt;length(s); i+=3) {
   let a=ord(s,i), b=i+1&lt;length(s)?ord(s,i+1):0, c=i+2&lt;length(s)?ord(s,i+2):0, n=(a&lt;&lt;16)|(b&lt;&lt;8)|c;
-  o+=substr(t,(n&gt;&gt;18)&amp;63,1)+substr(t,(n&gt;&gt;12)&amp;63,1)+(i+1&lt;length(s)?substr(t,(n&gt;&gt;6)&amp;63,1):"=")+(i+2&lt;length(s)?substr(t,n&amp;63,1):"=");
+  o+=substr(t,(n&gt;&gt;18)&amp;63,1)+substr(t,(n&gt;&gt;12)&amp;63,1);
+  o+=(i+1&lt;length(s)?substr(t,(n&gt;&gt;6)&amp;63,1):"=")+(i+2&lt;length(s)?substr(t,n&amp;63,1):"=");
 }
 print(o);
 EOF
@@ -1225,7 +1258,10 @@ cat &lt;&lt; 'EOF' &gt; /usr/libexec/rpcd/omarchy-adguard
 . /usr/share/libubox/jshn.sh
 [ -f /etc/adguardhome/rpcd.auth ] &amp;&amp; . /etc/adguardhome/rpcd.auth
 ag_get() { uclient-fetch -q -T 3 --header="Authorization: Basic ${AG_B64:-}" -O - "http://127.0.0.1:8080$1" 2&gt;/dev/null; }
-ag_post() { uclient-fetch -q -T 3 --header="Authorization: Basic ${AG_B64:-}" --header='Content-Type: application/json' --post-data="$2" -O - "http://127.0.0.1:8080$1" 2&gt;/dev/null; }
+ag_post() {
+  uclient-fetch -q -T 3 --header="Authorization: Basic ${AG_B64:-}" \
+    --header='Content-Type: application/json' --post-data="$2" -O - "http://127.0.0.1:8080$1" 2&gt;/dev/null
+}
 read_status() {
   if ! pidof AdGuardHome &gt;/dev/null 2&gt;&amp;1; then RUN=0; PROT=0; return; fi
   P_RAW="$(ag_get /control/status | jsonfilter -e '@.protection_enabled' 2&gt;/dev/null)"
@@ -1242,22 +1278,26 @@ case "$1" in
         EN="$(printf '%s' "$INPUT" | jsonfilter -e '@.enable' 2&gt;/dev/null)"
         if [ "$EN" = "1" ] || [ "$EN" = "true" ]; then WANT_BOOL="true"; WANT_INT=1; else WANT_BOOL="false"; WANT_INT=0; fi
         ag_post /control/protection "{\"enabled\":$WANT_BOOL}" &gt;/dev/null; read_status
-        if [ "$RUN" -eq 1 ] &amp;&amp; [ "$PROT" -ne "$WANT_INT" ]; then ag_post /control/dns_config "{\"protection_enabled\":$WANT_BOOL}" &gt;/dev/null; read_status; fi
+        if [ "$RUN" -eq 1 ] &amp;&amp; [ "$PROT" -ne "$WANT_INT" ]; then
+          ag_post /control/dns_config "{\"protection_enabled\":$WANT_BOOL}" &gt;/dev/null; read_status
+        fi
         dump_status ;;
     esac ;;
 esac
 EOF
 chmod 755 /usr/libexec/rpcd/omarchy-adguard
 cat &lt;&lt; 'EOF' &gt; /usr/share/rpcd/acl.d/luci-omarchy-adguard.json
-{"luci-omarchy-adguard":{"description":"Allow Omarchy UI to toggle AdGuard Home","read":{"ubus":{"omarchy-adguard":["status"]}},"write":{"ubus":{"omarchy-adguard":["toggle"]}}}}
+{"luci-omarchy-adguard":{"description":"Toggle AdGuard Home","read":{"ubus":{"omarchy-adguard":["status"]}},"write":{"ubus":{"omarchy-adguard":["toggle"]}}}}
 EOF
-for f in /usr/libexec/rpcd/omarchy-tailscale /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json /etc/adguardhome/rpcd.auth /usr/libexec/rpcd/omarchy-adguard /usr/share/rpcd/acl.d/luci-omarchy-adguard.json; do
+for f in \
+  /usr/libexec/rpcd/omarchy-tailscale /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json \
+  /usr/libexec/rpcd/omarchy-adguard /usr/share/rpcd/acl.d/luci-omarchy-adguard.json; do
   grep -q "$f" /etc/sysupgrade.conf || echo "$f" &gt;&gt; /etc/sysupgrade.conf
 done
 /etc/init.d/rpcd restart &amp;&amp; sleep 1 &amp;&amp; ubus call omarchy-tailscale status &amp;&amp; ubus call omarchy-adguard status</pre>
 
 <div class="callout green">
-  <strong>Final Verified State:</strong> With <code>sae-mixed</code> Wi-Fi encryption, balanced <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), tightened UDP stream timeouts (<code>30s / 60s</code>), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale via <code>procd_append_param env</code> + <code>/etc/rc.local</code> persistence), 4 MB DNS cache, two-strike <code>dns-watchdog</code> (with 30s boot grace), optional frontend-only Omarchy LuCI rice + <code>luci-app-tailscale-community</code>, cron-free RPCD toggles (Guest Wi-Fi, Tailscale, AdGuard Home), and isolated <code>192.168.10.0/24</code> Guest Wi-Fi, the router retains full Hardware Offloading and WED while keeping <strong>~328 MB</strong> of available RAM.
+  <strong>Final Verified State:</strong> With stable <code>psk2</code> Wi-Fi encryption (<code>ocv='0'</code>, <code>disassoc_low_ack='0'</code>, balanced <code>20 / 23 dBm</code> TX), <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), VPN-safe UDP stream timeouts (<code>120s / 180s</code>), clean <code>12V 2A+</code> power, PPE hardware offload with <code>wed_enable=N</code> default (<code>3h 51m+</code> zero-reboot stability), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale via <code>procd_append_param env</code> + <code>/etc/rc.local</code> persistence), 4 MB DNS cache, two-strike <code>dns-watchdog</code>, optional frontend-only Omarchy LuCI rice (pinned commit <code>7c90580</code>) + <code>luci-app-tailscale-community</code>, cron-free RPCD toggles, and isolated <code>192.168.10.0/24</code> Guest Wi-Fi, the router runs effortlessly with <strong>~328 MB</strong> of available RAM.
 </div>
 
 </body>
