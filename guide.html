@@ -286,7 +286,7 @@
 
   <div class="cover-footer">
     <span><strong>Device:</strong> jiorouter,ax6000-jidu6j01 · OpenWrt 25.12.6 (r33311-981c978eff, Kernel 6.12.112)</span>
-    <span><strong>Date:</strong> December 2, 2026</span>
+    <span><strong>Date:</strong> December 4, 2026</span>
   </div>
 </div>
 
@@ -505,12 +505,12 @@
     <tr>
       <td><strong>WED (Wi-Fi Offload)</strong></td>
       <td><code>options mt7915e wed_enable=N</code> in <code>/etc/modules.conf</code> (<code>Y</code> optional)</td>
-      <td>Keeps <code>mt798x</code> Wi-Fi rock-solid on OpenWrt 25.12.6 (avoids <code>mtk-wdt</code> resets on 5 GHz while still hitting full 114 Mbps via PPE).</td>
+      <td>Keeps <code>mt798x</code> Wi-Fi rock-solid on OpenWrt 25.12.6 (avoids <code>mtk-wdt</code> resets AND preserves AQL Wi-Fi airtime fairness while hitting full 114 Mbps via PPE).</td>
     </tr>
     <tr>
-      <td><strong>Balanced Packet Steering</strong></td>
-      <td><code>network.globals.packet_steering='1'</code></td>
-      <td>Distributes non-offloaded network processing across CPU cores evenly.</td>
+      <td><strong>Packet Steering &amp; IRQ Balance</strong></td>
+      <td><code>network.globals.packet_steering='1'</code><br><code>irqbalance.irqbalance.enabled='1'</code></td>
+      <td>Spreads non-offloaded packets and Ethernet/Wi-Fi hardware interrupts across all 4 Cortex-A53 cores under heavy multi-client load.</td>
     </tr>
     <tr>
       <td><strong>5 GHz &amp; 2.4 GHz Wi-Fi 6</strong></td>
@@ -546,7 +546,7 @@
     <tr><th>Test / Check</th><th>Command or Tool</th><th>Observed Result</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>Wi-Fi Speedtest</strong></td><td><code>OpenWrt 5</code> (Ch 149, <code>HE80</code>, <code>23 dBm</code>, <code>psk2</code>)</td><td><strong>114 Mbps</strong> (100%+ of 100 Mbps ISP fiber plan; <code>0</code> disconnects across 3h 51m+ test)</td></tr>
+    <tr><td><strong>Wi-Fi Speedtest</strong></td><td><code>OpenWrt 5</code> (Ch 149, <code>HE80</code>, <code>23 dBm</code>, <code>psk2</code>)</td><td><strong>114 Mbps</strong> (100%+ of 100 Mbps ISP fiber plan; <code>1d 4h+</code> continuous uptime, <code>0</code> drops; multi-week soak ongoing)</td></tr>
     <tr><td><strong>Bufferbloat (LAN / Wi-Fi)</strong></td><td><code>waveform.com/tools/bufferbloat</code></td><td><strong>Grade A</strong> (LAN) · <strong>Grade A+</strong> (Wi-Fi) (no SQM needed)</td></tr>
     <tr><td><strong>Hardware Offload &amp; WED</strong></td><td><code>cat /sys/module/mt7915e/parameters/wed_enable</code></td><td><strong><code>N</code></strong> (stable default) + <code>flow_offloading_hw='1'</code> active (<code>0.00–0.33</code> load)</td></tr>
     <tr><td><strong>Available System Memory</strong></td><td><code>free -m</code></td><td><strong>~336,160 KB (~328 MB)</strong> available out of 495,728 KB</td></tr>
@@ -632,12 +632,12 @@
 <ul>
   <li><strong>Web Interfaces:</strong> LuCI at <code>http://192.168.1.1</code> · AdGuard Home at <code>http://192.168.1.1:8080</code> (logs 24h / stats 7d).</li>
   <li><strong>Two-Strike Failover:</strong> After a <strong>30s boot grace period</strong> (so AdGuard can finish loading blocklists), <code>dns-watchdog</code> checks <code>127.0.0.1:53</code> every 15s while <code>1.1.1.1</code> pings, testing twice (5s apart) to ignore filter reloads. If AdGuard still fails after a restart (+8s grace), it shifts <code>dnsmasq</code> to port <code>53</code> so household internet stays online. Check with <code>logread | grep dns-watchdog</code>.</li>
-  <li><strong>Browser Layer &amp; Operational Rule:</strong> DNS achieves <strong>95%</strong> blocking; pair with <strong>Firefox + uBlock Origin</strong> or <strong>Brave</strong>. <strong>Never stop AdGuard manually</strong> while <code>Intercept-DNS</code> is active (DNS would go nowhere)&mdash;use Quick Panel <strong>Pause</strong> or Query Log <strong>Unblock</strong> instead.</li>
+  <li><strong>Browser Layer &amp; Operational Rule:</strong> DNS achieves <strong>95%</strong> blocking; pair with <strong>Firefox + uBlock Origin</strong> or <strong>Brave</strong>, and optionally block Apple Private Relay / Firefox DoH canary domains (<code>||mask.icloud.com^</code>, <code>||mask-h2.icloud.com^</code>, <code>||use-application-dns.net^</code>) in AdGuard Custom Rules. <strong>Never stop AdGuard manually</strong> while <code>Intercept-DNS</code> is active (DNS would go nowhere)&mdash;use Quick Panel <strong>Pause</strong> or Query Log <strong>Unblock</strong> instead.</li>
 </ul>
 
 <h2><span class="sec-num">5.</span> Remote VPN &amp; 5G Ad Blocking (Tailscale)</h2>
 <p>
-  Because the ISP uses <strong>IPv4 CGNAT</strong> alongside native IPv6, Tailscale provides zero-config remote access over IPv6 peer-to-peer or DERP relays. Enabling Tailscale without an Exit Node keeps full 5G cellular speed while routing DNS through your home AdGuard Home; selecting <strong>OpenWrt</strong> as Exit Node tunnels 100% of traffic through your home fiber line.
+  Because the ISP uses <strong>IPv4 CGNAT</strong> alongside native IPv6, Tailscale provides zero-config remote access over IPv6 peer-to-peer or DERP relays. Enabling Tailscale without an Exit Node keeps full 5G cellular speed while routing DNS through your home AdGuard Home; selecting <strong>OpenWrt</strong> as Exit Node tunnels 100% of traffic through your home fiber line. <strong>Important:</strong> Always run Tailscale on the router with <code>--accept-dns=false</code> so it does not overwrite <code>/etc/resolv.conf</code> with <code>100.100.100.100</code> (which causes a self-DNS loop and <code>wget: Operation not permitted</code> errors on the router when Tailscale Global DNS points back to the router).
 </p>
 
 <!-- ==================== PAGE 7: OPTIONAL RICING ==================== -->
@@ -650,10 +650,10 @@
 <div class="callout amber">
   <strong>What We Did vs. What We Skipped (and Why):</strong>
   <ul>
-    <li><strong>Installed (Frontend Only · 7.8 MB flash, 0 MB idle RAM, Pinned <code>7c90580</code>):</strong> Copied <code>htdocs/luci-static/</code>, <code>ucode/template/themes/</code> (into OpenWrt 25.12.6's actual <code>/usr/share/ucode/luci/template/themes/</code> path), and <code>30_luci-theme-omarchy</code> from commit <code>7c90580</code>; preserved Linux symlinks; patched <code>omarchy-dock.js</code> to open <code>Overview</code>, <code>Wi-Fi 6</code>, <code>Firewall</code>, <code>System Log</code>, <code>Sysupgrade</code>, and <code>AdGuard :8080</code>.</li>
+    <li><strong>Installed (Purely Cosmetic &amp; Optional · 7.8 MB flash, 0 MB idle RAM, Pinned <code>7c90580</code>):</strong> Skip this section for minimum-maintenance builds; revert cleanly to Bootstrap anytime in 1 command. Copies <code>htdocs/luci-static/</code>, <code>ucode/template/themes/</code> (into OpenWrt 25.12.6's <code>/usr/share/ucode/luci/template/themes/</code>), and <code>30_luci-theme-omarchy</code> from commit <code>7c90580</code>; patches <code>omarchy-dock.js</code> and optionally upgrades <code>omarchy-clock.js</code> to display live <strong>Total · Used · Free</strong> for RAM, Flash (<code>/overlay</code>), and USB HDD (<code>/mnt/sda1</code>).</li>
     <li><strong>Added Tailscale LuCI Page &amp; Cron-Free Quick Panel RPCDs:</strong> Installed <code>luci-app-tailscale-community</code> (so <em>Tailscale Settings &rarr;</em> opens <code>Services &rarr; Tailscale</code> cleanly instead of 404) and optional <code>/usr/libexec/rpcd/</code> handlers (<code>guestwifi</code>, <code>omarchy-tailscale</code>, <code>omarchy-adguard</code>) so all 4 Quick Panel tiles and the top-bar Tailscale popover work natively. <em>(<code>/etc/adguardhome/rpcd.auth</code> is kept local at <code>chmod 600</code> and omitted from <code>/etc/sysupgrade.conf</code> cloud backups.)</em></li>
     <li><strong>Skipped <code>--doh</code>:</strong> Rewires DNS to <code>dnsmasq :53 &rarr; AdGuard :5353 &rarr; https-dns-proxy :5053/:5054</code>, which breaks our <code>AdGuard :53</code> + <code>dnsmasq :54</code> + <code>dns-watchdog</code> failover design.</li>
-    <li><strong>Skipped <code>--packages</code> &amp; <code>--bbr</code>:</strong> Installs <code>sqm-scripts</code>, <code>miniupnpd-nftables</code>, <code>usteer</code>, and <code>kmod-tcp-bbr</code>&mdash;unnecessary and conflicting on a router already hitting 114 Mbps and Bufferbloat A / A+ with HWNAT + WED.</li>
+    <li><strong>Skipped <code>--packages</code> &amp; <code>--bbr</code>:</strong> Installs <code>sqm-scripts</code>, <code>miniupnpd-nftables</code>, <code>usteer</code>, and <code>kmod-tcp-bbr</code>&mdash;unnecessary and conflicting on a router already hitting 114 Mbps and Bufferbloat A / A+ with HWNAT (PPE).</li>
     <li><strong>Skipped <code>install.sh</code> &amp; <code>setup/apps/</code>:</strong> Avoids extra cron jobs (<code>health.sh</code>, <code>guestwifi.sh</code>) and incorrect <code>/usr/share/ucode/template/</code> paths. <em>(Use Sections 8H &amp; 8I for clean cron-free RPCD backends, or revert to Bootstrap anytime in 1 command.)</em></li>
   </ul>
 </div>
@@ -683,6 +683,9 @@
     <tr><td><strong>Rename Wi-Fi SSID / Password</strong></td><td>Open <code>http://192.168.1.1</code> &rarr; <strong>Network &rarr; Wireless</strong> &rarr; Edit <code>OpenWrt 2.4</code> / <code>OpenWrt 5</code>.</td></tr>
     <tr><td><strong>Toggle / Rotate Guest Wi-Fi</strong></td><td>Omarchy Quick Panel &rarr; <strong>Guest Wi-Fi</strong> (Section 8H), or <code>uci set wireless.guest_radio0.key='NewPass' &amp;&amp; uci commit wireless &amp;&amp; wifi reload</code></td></tr>
     <tr><td><strong>Toggle Tailscale / AdGuard</strong></td><td>Omarchy Quick Panel &amp; top-bar pill (Section 8I), or <strong>Services &rarr; Tailscale</strong> (<code>/admin/services/tailscale</code> via <code>luci-app-tailscale-community</code>)</td></tr>
+    <tr><td><strong>Fix Tailscale self-DNS loop</strong></td><td><code>tailscale set --accept-dns=false</code> (stops <code>100.100.100.100</code> from breaking router <code>apk</code>/<code>wget</code>)</td></tr>
+    <tr><td><strong>Safe USB drive eject</strong></td><td><strong>System &rarr; Mount Points &rarr; Unmount</strong> (or <code>umount /mnt/sda1</code> in SSH) before unplugging USB cable</td></tr>
+    <tr><td><strong>Check SMB / DLNA / USB</strong></td><td><code>service ksmbd status &amp;&amp; service minidlna status &amp;&amp; mount | grep sda1</code> (DLNA index: <code>http://192.168.1.1:8200</code>)</td></tr>
     <tr><td><strong>Save / Restore Full Backup</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Backup / Flash Firmware</strong> (keep <code>Factory_mtd2.bin</code> safe too).</td></tr>
     <tr><td><strong>Upgrade OpenWrt (No Reinstall)</strong></td><td><code>http://192.168.1.1</code> &rarr; <strong>System &rarr; Attended Sysupgrade</strong> or run <code>owut check &amp;&amp; owut upgrade</code> in SSH.</td></tr>
     <tr><td><strong>Revert Omarchy UI to Stock</strong></td><td><code>uci set luci.main.mediaurlbase='/luci-static/bootstrap' &amp;&amp; uci commit luci &amp;&amp; rm -rf /tmp/luci-* &amp;&amp; /etc/init.d/uhttpd restart</code></td></tr>
@@ -802,6 +805,10 @@ else
 fi
 
 uci set network.globals.packet_steering='1'
+# Optional multi-core IRQ balancing (install after internet is up):
+apk update &amp;&amp; apk add irqbalance luci-app-irqbalance
+uci set irqbalance.irqbalance.enabled='1'
+uci commit irqbalance &amp;&amp; /etc/init.d/irqbalance enable &amp;&amp; /etc/init.d/irqbalance start
 uci set network.wan.peerdns='0'
 uci delete network.wan.dns 2&gt;/dev/null
 uci add_list network.wan.dns='1.1.1.1'
@@ -976,7 +983,7 @@ uci commit firewall
 service firewall restart
 
 sleep 3
-tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
+tailscale up --accept-dns=false --advertise-exit-node --advertise-routes=192.168.1.0/24
 
 # Future OpenWrt Upgrades (pre-bakes adguardhome, tailscale &amp; all packages):
 #   owut check
@@ -984,7 +991,7 @@ tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
 
 <div class="page-break"></div>
 <h3>G. Optional: Frontend-Only Omarchy Theme + Custom Dock</h3>
-<p>Source: <code>https://github.com/Kickskii/luci-theme-omarchy-personal</code> (skips <code>install.sh</code>, <code>--packages</code>, <code>--doh</code>, <code>--bbr</code>, and <code>setup/apps/</code> to keep HWNAT/WED and AdGuard intact).</p>
+<p>Source: <code>https://github.com/Kickskii/luci-theme-omarchy-personal</code> (skips <code>install.sh</code>, <code>--packages</code>, <code>--doh</code>, <code>--bbr</code>, and <code>setup/apps/</code> to keep HWNAT (PPE) and AdGuard intact).</p>
 <pre style="font-size: 6.1pt; line-height: 1.18; padding: 6px 9px;"># 1. In Windows PowerShell (or uclient-fetch on router), fetch pinned commit 7c90580 &amp; copy to /tmp:
 #   $url = "https://github.com/Kickskii/luci-theme-omarchy-personal/archive/7c90580340f3fce71394eb377cdd9f85717bae9f.tar.gz"
 #   Invoke-WebRequest -Uri $url -OutFile "$HOME\Desktop\omarchy.tar.gz"
@@ -1096,6 +1103,7 @@ uci set firewall.guest_dns_int.family='any'
 uci set firewall.guest_dns_int.proto='tcp udp'
 uci set firewall.guest_dns_int.src='guest'
 uci set firewall.guest_dns_int.src_dport='53'
+uci set firewall.guest_dns_int.dest='lan'
 uci set firewall.guest_dns_int.dest_ip='192.168.1.1'
 uci set firewall.guest_dns_int.dest_port='53'
 uci set firewall.guest_dns_int.target='DNAT'
@@ -1124,7 +1132,7 @@ uci commit wireless
 
 <div class="page-break"></div>
 <p style="page-break-after: avoid;"><strong>2. Keep <code>phy0-ap1</code> in <code>flowtable ft</code> + Wire Omarchy Quick Panel "Guest Wi-Fi" tile (cron-free):</strong></p>
-<pre style="font-size: 6.7pt; line-height: 1.18; padding: 6px 10px;"># Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working)
+<pre style="font-size: 6.7pt; line-height: 1.18; padding: 6px 10px;"># Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT PPE offloading working)
 cat &lt;&lt; 'EOF' &gt; /etc/hotplug.d/net/99-guest-fw4
 [ "$ACTION" = "add" ] &amp;&amp; [ "$INTERFACE" = "phy0-ap1" ] &amp;&amp; \
   (sleep 2; /etc/init.d/firewall reload) &gt;/dev/null 2&gt;&amp;1 &amp;
@@ -1211,7 +1219,7 @@ case "$1" in
           mkdir -p /etc/tailscale
           /etc/init.d/tailscale enable &gt;/dev/null 2&gt;&amp;1 &amp;&amp; /etc/init.d/tailscale start &gt;/dev/null 2&gt;&amp;1
           i=0; while [ "$i" -lt 4 ] &amp;&amp; [ ! -S /var/run/tailscale/tailscaled.sock ]; do sleep 1; i=$((i+1)); done
-          tailscale up &lt;/dev/null &gt;/dev/null 2&gt;&amp;1 &amp;
+          tailscale up --accept-dns=false &lt;/dev/null &gt;/dev/null 2&gt;&amp;1 &amp;
           sleep 1
         else
           tailscale down &lt;/dev/null &gt;/dev/null 2&gt;&amp;1
@@ -1231,7 +1239,13 @@ esac
 EOF
 chmod 755 /usr/libexec/rpcd/omarchy-tailscale
 cat &lt;&lt; 'EOF' &gt; /usr/share/rpcd/acl.d/luci-omarchy-tailscale.json
-{"luci-omarchy-tailscale":{"description":"Control Tailscale","read":{"ubus":{"omarchy-tailscale":["status"]}},"write":{"ubus":{"omarchy-tailscale":["toggle","exitnode"]}}}}
+{
+  "luci-omarchy-tailscale": {
+    "description": "Control Tailscale",
+    "read": { "ubus": { "omarchy-tailscale": [ "status" ] } },
+    "write": { "ubus": { "omarchy-tailscale": [ "toggle", "exitnode" ] } }
+  }
+}
 EOF</pre>
 
 <div class="page-break"></div>
@@ -1296,8 +1310,63 @@ for f in \
 done
 /etc/init.d/rpcd restart &amp;&amp; sleep 1 &amp;&amp; ubus call omarchy-tailscale status &amp;&amp; ubus call omarchy-adguard status</pre>
 
+<div class="page-break"></div>
+<h3>J. Optional: USB 2.0 Storage (ksmbd + miniDLNA), Live HUD &amp; USB Tethering</h3>
+<p>The <code>JIDU6401</code> (<code>jidu6j01</code>) includes a factory <strong>USB 2.0</strong> port (~25–35 MB/s SMB throughput; note <code>JIDU6101</code> is unpopulated). Power heavy mechanical 2.5&quot; HDDs via an externally powered hub if spin-up sags voltage, and <strong>never</strong> place swap on a USB HDD.</p>
+<pre style="font-size: 6.4pt; line-height: 1.15; padding: 5px 9px;"># 1. USB storage, NTFS/exFAT/ext4 &amp; ksmbd LAN Share (ksmbd.adduser is inside ksmbd-server; no ksmbd-utils on 25.12)
+apk update
+apk add kmod-usb-storage kmod-usb-storage-uas block-mount kmod-fs-ntfs3 kmod-fs-exfat kmod-fs-ext4 usbutils ksmbd-server luci-app-ksmbd
+rm -rf /tmp/luci-*
+
+lsusb &amp;&amp; block info
+mkdir -p /mnt/sda1
+# Replace YOUR_PARTITION_UUID with the UUID from `block info`:
+uci add fstab mount
+uci set fstab.@mount[-1].target='/mnt/sda1'
+uci set fstab.@mount[-1].uuid='YOUR_PARTITION_UUID'
+uci set fstab.@mount[-1].fstype='ntfs3'
+uci set fstab.@mount[-1].options='rw,iocharset=utf8,umask=000'
+uci set fstab.@mount[-1].enabled='1'
+uci commit fstab &amp;&amp; /etc/init.d/fstab enable
+mount -t ntfs3 -o rw,iocharset=utf8,umask=000 /dev/sda1 /mnt/sda1
+
+ksmbd.adduser -a smbuser
+uci set ksmbd.@globals[0].interface='lan'
+uci add ksmbd share
+uci set ksmbd.@share[-1].name='HDD'
+uci set ksmbd.@share[-1].path='/mnt/sda1'
+uci set ksmbd.@share[-1].browseable='yes'
+uci set ksmbd.@share[-1].read_only='no'
+uci set ksmbd.@share[-1].guest_ok='no'
+uci set ksmbd.@share[-1].users='smbuser'
+uci commit ksmbd &amp;&amp; /etc/init.d/ksmbd enable &amp;&amp; /etc/init.d/ksmbd restart
+
+# 2. Optional DLNA Media Server (for Resonada, VLC &amp; Smart TVs on main LAN only)
+apk add minidlna luci-app-minidlna &amp;&amp; rm -rf /tmp/luci-*
+uci set minidlna.@minidlna[0].enabled='1'
+uci set minidlna.@minidlna[0].interface='br-lan'
+uci set minidlna.@minidlna[0].friendly_name='OpenWrt Media'
+uci set minidlna.@minidlna[0].inotify='1'
+uci -q delete minidlna.@minidlna[0].media_dir
+uci add_list minidlna.@minidlna[0].media_dir='A,/mnt/sda1/Music'
+uci commit minidlna &amp;&amp; /etc/init.d/minidlna enable &amp;&amp; /etc/init.d/minidlna restart
+
+# 3. Real-Time RAM + Flash (/overlay) + HDD (/mnt/sda1) Omarchy HUD:
+#    See setup_commands.txt Section K3 (updates /www/luci-static/resources/omarchy-clock.js using luci.getMountPoints).
+
+# 4. Optional Android / Samsung USB Tethering Backup WAN (wan_usb, metric 20, GlobalProtect-safe MTU)
+apk add kmod-usb-net kmod-usb-net-cdc-ncm kmod-usb-net-rndis kmod-usb-net-cdc-ether usbutils
+uci set network.wan_usb=interface &amp;&amp; uci set network.wan_usb.proto='dhcp'
+uci set network.wan_usb.device='usb0' &amp;&amp; uci set network.wan_usb.metric='20' &amp;&amp; uci set network.wan_usb.mtu='1400'
+uci commit network
+for z in $(uci show firewall | sed -n "s/\.name='wan'$//p"); do
+  uci -q del_list "$z.network=wan_usb" &amp;&amp; uci add_list "$z.network=wan_usb" &amp;&amp; uci set "$z.mtu_fix=1"
+done
+uci commit firewall &amp;&amp; /etc/init.d/network reload &amp;&amp; /etc/init.d/firewall reload
+# Failover note: metric='20' switches automatically only if the fiber wan link drops; if ISP drops while Ethernet link stays up, unplug the fiber WAN cable (or add mwan3).</pre>
+
 <div class="callout green">
-  <strong>Final Verified State:</strong> With stable <code>psk2</code> Wi-Fi encryption (<code>ocv='0'</code>, <code>disassoc_low_ack='0'</code>, balanced <code>20 / 23 dBm</code> TX), <code>packet_steering='1'</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), VPN-safe UDP stream timeouts (<code>120s / 180s</code>), clean <code>12V 2A+</code> power, PPE hardware offload with <code>wed_enable=N</code> default (<code>3h 51m+</code> zero-reboot stability), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale via <code>procd_append_param env</code> + <code>/etc/rc.local</code> persistence), 4 MB DNS cache, two-strike <code>dns-watchdog</code>, optional frontend-only Omarchy LuCI rice (pinned commit <code>7c90580</code>) + <code>luci-app-tailscale-community</code>, cron-free RPCD toggles, and isolated <code>192.168.10.0/24</code> Guest Wi-Fi, the router runs effortlessly with <strong>~328 MB</strong> of available RAM.
+  <strong>Final Verified State:</strong> With stable <code>psk2</code> Wi-Fi encryption (<code>ocv='0'</code>, <code>disassoc_low_ack='0'</code>, balanced <code>20 / 23 dBm</code> TX), <code>packet_steering='1'</code> + <code>irqbalance</code>, 16 MB emergency DMA RAM reserve (<code>vm.min_free_kbytes=16384</code>), VPN-safe UDP stream timeouts (<code>120s / 180s</code>), clean <code>12V 2A+</code> power, PPE hardware offload with <code>wed_enable=N</code> default (<code>1d 4h+</code> continuous uptime; multi-week soak ongoing), Go memory limits (90 MiB AdGuard Home, 50 MiB Tailscale via <code>procd_append_param env</code> + <code>/etc/rc.local</code> + <code>--accept-dns=false</code>), 4 MB DNS cache, two-strike <code>dns-watchdog</code>, optional Omarchy UI + real-time RAM/Flash/HDD HUD + <code>luci-app-tailscale-community</code>, optional <code>ksmbd</code> / <code>minidlna</code> / <code>wan_usb</code>, and isolated <code>192.168.10.0/24</code> Guest Wi-Fi, the router runs effortlessly with <strong>~328 MB</strong> of available RAM.
 </div>
 
 </body>

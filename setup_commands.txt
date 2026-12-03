@@ -104,7 +104,8 @@ uci set firewall.@defaults[0].flow_offloading='1'
 uci set firewall.@defaults[0].flow_offloading_hw='1'
 uci commit firewall
 
-# Recommended for 100-300 Mbps max stability on OpenWrt 25.12.6 (avoids MT7986 WED watchdog resets):
+# Recommended for 100-300 Mbps max stability on OpenWrt 25.12.6
+# (avoids MT7986 WED watchdog resets AND preserves AQL Wi-Fi airtime fairness):
 if grep -q "wed_enable=" /etc/modules.conf 2>/dev/null; then
   sed -i 's/wed_enable=.*/wed_enable=N/' /etc/modules.conf
 else
@@ -113,6 +114,11 @@ fi
 # Optional for high-Mbps Wi-Fi testing (monitor uptime): set wed_enable=Y instead
 
 uci set network.globals.packet_steering='1'
+# Optional multi-core IRQ balancing (spreads Ethernet/Wi-Fi IRQs across all 4 CPU cores):
+apk update && apk add irqbalance luci-app-irqbalance
+uci set irqbalance.irqbalance.enabled='1'
+uci commit irqbalance
+/etc/init.d/irqbalance enable && /etc/init.d/irqbalance start
 uci set network.wan.peerdns='0'
 uci delete network.wan.dns 2>/dev/null
 uci add_list network.wan.dns='1.1.1.1'
@@ -198,6 +204,12 @@ uci set firewall.dot_fwd.target="REJECT"
 
 uci commit firewall
 service firewall restart
+
+# Optional AdGuard UI tip (Filters -> Custom filtering rules):
+# Add these 3 lines to stop Apple iCloud Private Relay & Firefox DoH from bypassing AdGuard:
+#   ||mask.icloud.com^
+#   ||mask-h2.icloud.com^
+#   ||use-application-dns.net^
 
 
 ------------------------------------------------------------------------
@@ -298,7 +310,10 @@ uci commit firewall
 service firewall restart
 
 sleep 3
-tailscale up --advertise-exit-node --advertise-routes=192.168.1.0/24
+# IMPORTANT: --accept-dns=false stops Tailscale from overwriting the router's own /etc/resolv.conf
+# (avoids a self-DNS loop / "wget: Operation not permitted" if Tailscale Global DNS points to the router).
+# Phones/laptops on 5G still use your router's AdGuard DNS over Tailscale normally.
+tailscale up --accept-dns=false --advertise-exit-node --advertise-routes=192.168.1.0/24
 
 
 ------------------------------------------------------------------------
@@ -316,7 +331,7 @@ H. OPTIONAL: FRONTEND-ONLY OMARCHY LUCI THEME + CUSTOM DOCK
 # Source: https://github.com/Kickskii/luci-theme-omarchy-personal
 # Why NOT install.sh / --all / --packages / --doh:
 #   - --doh reworks DNS (dnsmasq :53 -> AdGuard :5353 -> https-dns-proxy), breaking our AdGuard :53 + dns-watchdog stack.
-#   - --packages adds sqm-scripts, usteer, miniupnpd, BBR which conflict with MediaTek HWNAT + WED.
+#   - --packages adds sqm-scripts, usteer, miniupnpd, BBR which conflict with MediaTek HWNAT offloading.
 #   - Plain install.sh adds setup/apps/ cron scripts and writes ucode/template to /usr/share/ucode/template/
 #     instead of OpenWrt 25.12.6's /usr/share/ucode/luci/template/themes/.
 # Installing ONLY the frontend (~7.8 MB total, 0 MB idle RAM) keeps routing/DNS/offload untouched.
@@ -445,6 +460,7 @@ uci set firewall.guest_dns_int.family='any'
 uci set firewall.guest_dns_int.proto='tcp udp'
 uci set firewall.guest_dns_int.src='guest'
 uci set firewall.guest_dns_int.src_dport='53'
+uci set firewall.guest_dns_int.dest='lan'
 uci set firewall.guest_dns_int.dest_ip='192.168.1.1'
 uci set firewall.guest_dns_int.dest_port='53'
 uci set firewall.guest_dns_int.target='DNAT'
@@ -472,7 +488,7 @@ uci set wireless.guest_radio0.isolate='1'
 uci set wireless.guest_radio0.disabled='0'
 uci commit wireless
 
-# Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT+WED working after toggles/reboots)
+# Auto-refresh fw4 flowtable ft whenever phy0-ap1 comes up (keeps HWNAT PPE offloading working after toggles/reboots)
 cat << 'EOF' > /etc/hotplug.d/net/99-guest-fw4
 [ "$ACTION" = "add" ] && [ "$INTERFACE" = "phy0-ap1" ] && (sleep 2; /etc/init.d/firewall reload) >/dev/null 2>&1 &
 EOF
@@ -583,7 +599,7 @@ case "$1" in
             sleep 1
             i=$((i + 1))
           done
-          tailscale up </dev/null >/dev/null 2>&1 &
+          tailscale up --accept-dns=false </dev/null >/dev/null 2>&1 &
           sleep 1
         else
           tailscale down </dev/null >/dev/null 2>&1
@@ -737,3 +753,333 @@ done
 sleep 1
 ubus call omarchy-tailscale status
 ubus call omarchy-adguard status
+
+
+------------------------------------------------------------------------
+K. OPTIONAL: USB 2.0 STORAGE (ksmbd + miniDLNA), REAL-TIME HUD & USB TETHERING
+------------------------------------------------------------------------
+# Note: JIDU6401 (jidu6j01) includes a built-in USB 2.0 port (~25-35 MB/s real SMB read/write).
+# Keep a clean 12V 2A+ PSU (use an externally powered USB hub if a spinning 2.5" HDD resets during spin-up).
+# Do NOT put swap on a mechanical USB HDD (512 MB RAM is plenty; HDD swap slows DNS/UI and stops idle sleep).
+
+# 1. USB Drive Drivers, UUID Auto-Mount (/mnt/sda1) & ksmbd LAN Share
+# Note: In OpenWrt 25.12, ksmbd.adduser is inside ksmbd-server (do NOT install ksmbd-utils).
+apk update
+apk add kmod-usb-storage kmod-usb-storage-uas block-mount \
+  kmod-fs-ntfs3 kmod-fs-exfat kmod-fs-ext4 usbutils \
+  ksmbd-server luci-app-ksmbd
+rm -rf /tmp/luci-*
+
+lsusb
+block info
+# Replace YOUR_PARTITION_UUID below with the UUID printed by `block info` for /dev/sda1:
+mkdir -p /mnt/sda1
+uci add fstab mount
+uci set fstab.@mount[-1].target='/mnt/sda1'
+uci set fstab.@mount[-1].uuid='YOUR_PARTITION_UUID'
+uci set fstab.@mount[-1].fstype='ntfs3'
+uci set fstab.@mount[-1].options='rw,iocharset=utf8,umask=000'
+uci set fstab.@mount[-1].enabled='1'
+uci commit fstab
+/etc/init.d/fstab enable
+mount -t ntfs3 -o rw,iocharset=utf8,umask=000 /dev/sda1 /mnt/sda1
+
+# Create SMB credentials (required by Windows 11) and share /mnt/sda1 as \\192.168.1.1\HDD (LAN only):
+ksmbd.adduser -a smbuser
+uci set ksmbd.@globals[0].interface='lan'
+uci add ksmbd share
+uci set ksmbd.@share[-1].name='HDD'
+uci set ksmbd.@share[-1].path='/mnt/sda1'
+uci set ksmbd.@share[-1].browseable='yes'
+uci set ksmbd.@share[-1].read_only='no'
+uci set ksmbd.@share[-1].guest_ok='no'
+uci set ksmbd.@share[-1].users='smbuser'
+uci commit ksmbd
+/etc/init.d/ksmbd enable && /etc/init.d/ksmbd restart
+# Safe eject before physically unplugging USB drive: umount /mnt/sda1 (or LuCI -> System -> Mount Points -> Unmount)
+
+# 2. Optional DLNA Media Server (for Resonada, VLC, Smart TVs on main LAN)
+apk add minidlna luci-app-minidlna
+rm -rf /tmp/luci-*
+uci set minidlna.@minidlna[0].enabled='1'
+uci set minidlna.@minidlna[0].interface='br-lan'
+uci set minidlna.@minidlna[0].friendly_name='OpenWrt Media'
+uci set minidlna.@minidlna[0].inotify='1'
+uci -q delete minidlna.@minidlna[0].media_dir
+uci add_list minidlna.@minidlna[0].media_dir='A,/mnt/sda1/Music'
+uci commit minidlna
+/etc/init.d/minidlna enable && /etc/init.d/minidlna restart
+# Check indexed files anytime at http://192.168.1.1:8200
+
+# 3. Optional: Upgrade Omarchy HUD (Total/Used/Free RAM, Flash & /mnt/sda1 HDD in real time)
+F=/www/luci-static/resources/omarchy-clock.js
+if [ -f "$F" ] && grep -q "nowRouter" "$F"; then
+  [ -f "$F.bak" ] || cp -a "$F" "$F.bak"
+  cat << 'EOF' > /tmp/clock_head.js
+'use strict';
+'require baseclass';
+'require rpc';
+
+const callMounts = rpc.declare({
+  object: 'luci',
+  method: 'getMountPoints',
+  expect: { result: [] }
+});
+
+function fmtSz(b, dec) {
+  if (b == null || b < 0) return '0M';
+  const g = 1073741824, m = 1048576;
+  if (b >= g) return (b / g).toFixed(dec ? 1 : 0) + 'G';
+  return Math.round(b / m) + 'M';
+}
+
+const NOTES_KEY = 'omarchy.clock.notes';
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+const DAYS = [
+  'Sunday', 'Monday', 'Tuesday', 'Wednesday',
+  'Thursday', 'Friday', 'Saturday'
+];
+const WD = [ 'SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT' ];
+
+function isoWeek(y, m, d) {
+  const dt = new Date(Date.UTC(y, m, d));
+  const day = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - day);
+  const ys = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt - ys) / 86400000) + 1) / 7);
+}
+
+function p2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function getNotes() {
+  try { return JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; }
+  catch (e) { return {}; }
+}
+
+function saveNotes(obj) {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(obj)); }
+  catch (e) {}
+}
+
+return baseclass.extend({
+  mount(clockEl, menu) {
+    if (!clockEl || this.pop)
+      return;
+
+    this.clockEl = clockEl;
+    this.menu = menu;
+    this.open = false;
+    this.offsetMonths = 0;
+    this.selectedKey = null;
+
+    clockEl.setAttribute('role', 'button');
+    clockEl.setAttribute('tabindex', '0');
+    clockEl.setAttribute('aria-expanded', 'false');
+    clockEl.title = 'Open Clock & Calendar';
+
+    clockEl.addEventListener('click', L.bind(function(ev) {
+      ev.stopPropagation();
+      this.toggle();
+    }, this));
+
+    clockEl.addEventListener('keydown', L.bind(function(ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        this.toggle();
+      }
+    }, this));
+
+    this.pop = E('div', {
+      'id': 'o-clock-pop',
+      'role': 'dialog',
+      'aria-label': 'Clock & Calendar',
+      'hidden': ''
+    });
+    document.body.appendChild(this.pop);
+
+    document.addEventListener('mousedown', L.bind(function(ev) {
+      if (this.open && !this.pop.contains(ev.target) &&
+          !this.clockEl.contains(ev.target))
+        this.close();
+    }, this));
+
+    document.addEventListener('keydown', L.bind(function(ev) {
+      if (ev.key === 'Escape' && this.open)
+        this.close();
+    }, this));
+
+    if (document.documentElement.hasAttribute('data-o-desktop'))
+      this.mountHud();
+  },
+
+  mountHud() {
+    if (this.hudEl) return;
+    this.hudHm = E('span', { 'class': 'o-hd-hm' }, [ '--:--' ]);
+    this.hudSec = E('span', { 'class': 'o-hd-s' }, [ '--' ]);
+    this.hudDate = E('span', {}, [ '----.--.--' ]);
+    this.hudUp = E('span', {}, [ 'UP --' ]);
+    this.hudBars = {};
+    this._mtick = 0;
+    this._mounts = null;
+    const barDefs = [
+      [ 'cpu', 'CPU', 'cpu' ],
+      [ 'ram', 'MEM', 'ram' ],
+      [ 'flash', 'FLASH', 'disk' ],
+      [ 'hdd', 'HDD', 'disk' ]
+    ];
+    const bars = barDefs.map(L.bind(function(b) {
+      const val = E('span', { 'class': 'o-hd-bval' }, [ '--' ]);
+      const fill = E('i', { 'style': 'width:0%' });
+      this.hudBars[b[0]] = { val: val, fill: fill };
+      return E('div', { 'class': 'o-hd-brow', 'data-k': b[2] }, [
+        E('div', { 'class': 'o-hd-btop' }, [
+          E('span', {}, [ b[1] ]), val
+        ]),
+        E('div', { 'class': 'o-hd-track' }, [ fill ])
+      ]);
+    }, this));
+
+    this.hudEl = E('aside', {
+      'id': 'o-desk-hud',
+      'aria-label': 'System Clock & Resources'
+    }, [
+      E('div', { 'class': 'o-hd-top' }, [
+        E('span', { 'class': 'o-hd-tag' }, [ '>_ OPENWRT' ]),
+        E('span', { 'class': 'o-hd-tz' }, [ '[ LOCAL TIME ]' ])
+      ]),
+      E('div', {
+        'class': 'o-hd-clock',
+        'title': 'Click for Calendar',
+        'click': L.bind(function(ev) {
+          ev.stopPropagation();
+          this.toggle();
+        }, this)
+      }, [
+        this.hudHm,
+        E('div', { 'class': 'o-hd-secbox' }, [
+          E('span', { 'class': 'o-hd-seclbl' }, [ 'SEC' ]),
+          this.hudSec
+        ])
+      ]),
+      E('div', { 'class': 'o-hd-meta' }, [
+        this.hudDate, this.hudUp
+      ]),
+      E('div', { 'class': 'o-hd-bars' }, bars)
+    ]);
+
+    document.body.appendChild(this.hudEl);
+    this.tickHud();
+    window.setInterval(L.bind(this.tickHud, this), 1000);
+  },
+
+  pollMounts() {
+    if (this._mpending) return;
+    this._mpending = true;
+    callMounts().then(L.bind(function(res) {
+      this._mpending = false;
+      if (Array.isArray(res)) {
+        this._mounts = res;
+        this.updateHud();
+      }
+    }, this), L.bind(function() {
+      this._mpending = false;
+    }, this));
+  },
+
+  tickHud() {
+    if (!this.hudEl) return;
+    const n = this.nowRouter();
+    this.hudHm.textContent = p2(n.h) + ':' + p2(n.min);
+    this.hudSec.textContent = p2(n.s);
+    this.hudDate.textContent = n.y + '.' + p2(n.m + 1) + '.' + p2(n.d);
+    const dayShort = DAYS[n.w].slice(0, 3).toUpperCase();
+    this.hudUp.textContent = dayShort +
+      (n.up ? (' · UP ' + this.menu.span(n.up)) : '');
+    if (this._mtick % 5 === 0)
+      this.pollMounts();
+    this._mtick++;
+    this.updateHud();
+  },
+
+  updateHud() {
+    const info = this.menu && this.menu.info;
+    if (!this.hudEl || !info) return;
+
+    if (Array.isArray(info.load)) {
+      const l1 = info.load[0] / 65535;
+      const cpct = Math.min(100, Math.max(1, Math.round(l1 / 4 * 100)));
+      this.hudBars.cpu.fill.style.width = cpct + '%';
+      this.hudBars.cpu.val.textContent = cpct + '% · ' + l1.toFixed(2);
+      this.hudBars.cpu.val.title = 'Load: ' + info.load.map(
+        function(n) { return (n / 65535).toFixed(2); }
+      ).join(' ');
+    }
+    if (L.isObject(info.memory) && info.memory.total) {
+      const m = info.memory;
+      const mul = (m.total < 2097152) ? 1024 : 1;
+      const tot = m.total * mul;
+      const av = ((m.available != null) ?
+        m.available : ((m.free || 0) + (m.buffered || 0))) * mul;
+      const us = Math.max(0, tot - av);
+      const mpct = Math.min(100, Math.round(100 * us / tot));
+      this.hudBars.ram.fill.style.width = mpct + '%';
+      this.hudBars.ram.val.textContent =
+        fmtSz(tot) + ' · U:' + fmtSz(us) +
+        ' F:' + fmtSz(av) + ' (' + mpct + '%)';
+    }
+    const ms = Array.isArray(this._mounts) ? this._mounts : [];
+    const ov = ms.find(function(x) { return x.mount === '/overlay'; });
+    if (ov && ov.size) {
+      const av = (ov.avail != null) ? ov.avail : (ov.free || 0);
+      const us = Math.max(0, ov.size - av);
+      const pct = Math.min(100, Math.round(100 * us / ov.size));
+      this.hudBars.flash.fill.style.width = pct + '%';
+      this.hudBars.flash.val.textContent =
+        fmtSz(ov.size) + ' · U:' + fmtSz(us) +
+        ' F:' + fmtSz(av) + ' (' + pct + '%)';
+    }
+    const hdd = ms.find(function(x) { return x.mount === '/mnt/sda1'; });
+    if (hdd && hdd.size) {
+      const av = (hdd.avail != null) ? hdd.avail : (hdd.free || 0);
+      const us = Math.max(0, hdd.size - av);
+      const pct = Math.min(100, Math.round(100 * us / hdd.size));
+      this.hudBars.hdd.fill.style.width = pct + '%';
+      this.hudBars.hdd.val.textContent =
+        fmtSz(hdd.size, 1) + ' · U:' + fmtSz(us, 1) +
+        ' F:' + fmtSz(av, 1) + ' (' + pct + '%)';
+    } else if (this._mounts) {
+      this.hudBars.hdd.fill.style.width = '0%';
+      this.hudBars.hdd.val.textContent = 'UNMOUNTED';
+    }
+  },
+EOF
+  awk '/^[ \t]*nowRouter\(\)/{f=1} f' "$F.bak" >> /tmp/clock_head.js
+  mv /tmp/clock_head.js "$F"
+  rm -rf /tmp/luci-*
+fi
+
+# 4. Optional Android / Samsung USB Tethering Backup WAN (wan_usb, GlobalProtect-safe)
+apk update
+apk add kmod-usb-net kmod-usb-net-cdc-ncm \
+  kmod-usb-net-rndis kmod-usb-net-cdc-ether usbutils
+# Plug phone via data cable -> turn ON USB tethering -> confirm interface (usually usb0): ls /sys/class/net
+uci set network.wan_usb=interface
+uci set network.wan_usb.proto='dhcp'
+uci set network.wan_usb.device='usb0'
+uci set network.wan_usb.metric='20'
+uci set network.wan_usb.mtu='1400'
+uci commit network
+for z in $(uci show firewall | sed -n "s/\.name='wan'$//p"); do
+  uci -q del_list "$z.network=wan_usb"
+  uci add_list "$z.network=wan_usb"
+  uci set "$z.mtu_fix=1"
+done
+uci commit firewall
+/etc/init.d/network reload
+/etc/init.d/firewall reload
+# Failover note: metric='20' switches automatically only if the fiber wan link drops; if ISP fails while the Ethernet link stays up, unplug the fiber WAN cable (or install mwan3).
