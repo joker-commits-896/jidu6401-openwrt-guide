@@ -560,7 +560,7 @@
 <div class="page-break"></div>
 <h2><span class="sec-num">4.</span> Network-Wide Ad Blocking, DNS Hijack &amp; Failover</h2>
 <p>
-  AdGuard Home runs on <strong>port 53</strong> (capped at 90 MiB RAM, 4 MB cache, DNSSEC ON), while <code>dnsmasq</code> runs on <strong>port 54</strong> (<code>cachesize='0'</code>) for DHCP leases and <code>.lan</code> hostnames. Firewall4 prevents apps and smart TVs from bypassing AdGuard, and a two-strike watchdog guards port 53 availability.
+  AdGuard Home runs on <strong>port 53</strong> (capped at 90 MiB RAM, 4 MB cache, DNSSEC ON), while <code>dnsmasq</code> runs on <strong>port 54</strong> (<code>cachesize='0'</code>) for DHCP leases and <code>.lan</code> hostnames. Because dnsmasq no longer listens on 53, it stops advertising itself as the DNS server over DHCPv4, so the LAN explicitly hands out <code>dhcp_option='6,192.168.1.1'</code>. Without it, IPv4-only clients such as managed work laptops get no DNS at all and Palo Alto GlobalProtect hangs on &ldquo;Finding the best available gateway&rdquo;. Firewall4 prevents apps and smart TVs from bypassing AdGuard, and a two-strike watchdog guards port 53 availability.
 </p>
 
 <div class="diagram-box">
@@ -678,6 +678,8 @@
     <tr><td><strong>Restart core services</strong></td><td><code>/etc/init.d/adguardhome restart</code> · <code>/etc/init.d/tailscale restart</code> · <code style="white-space:nowrap">/etc/init.d/dns-watchdog restart</code> · <code style="white-space:nowrap">/etc/init.d/net-led restart</code></td></tr>
     <tr><td><strong>Check DNS Watchdog log</strong></td><td><code>logread | grep dns-watchdog</code> (checks if failover ever triggered)</td></tr>
     <tr><td><strong>Restore AdGuard after failover</strong></td><td><code>uci set dhcp.@dnsmasq[0].port='54' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart &amp;&amp; /etc/init.d/adguardhome start</code></td></tr>
+    <tr><td><strong>VPN stuck on &ldquo;Finding the best available gateway&rdquo; (works on hotspot)</strong></td><td>Client has no IPv4 DNS. Check <code>uci get dhcp.lan.dhcp_option</code> shows <code>6,192.168.1.1</code>; if not: <code>uci add_list dhcp.lan.dhcp_option='6,192.168.1.1' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart</code>, then reconnect the client&rsquo;s Wi-Fi.</td></tr>
+    <tr><td><strong>Fire TV shows &ldquo;No internet&rdquo;</strong></td><td>Deny-DoT blocks its connectivity check: <code>uci set firewall.dot_fwd.enabled='0' &amp;&amp; uci commit firewall &amp;&amp; service firewall restart</code> (keeps <code>Intercept-DNS</code>).</td></tr>
     <tr><td><strong>Check free space &amp; RAM</strong></td><td><code>df -h /overlay &amp;&amp; free -m</code></td></tr>
     <tr><td><strong>Unblock a broken app/site</strong></td><td>Open <code>http://192.168.1.1:8080</code> &rarr; <strong>Query Log</strong> &rarr; click <strong>Unblock</strong> on the blocked domain.</td></tr>
     <tr><td><strong>Rename Wi-Fi SSID / Password</strong></td><td>Open <code>http://192.168.1.1</code> &rarr; <strong>Network &rarr; Wireless</strong> &rarr; Edit <code>OpenWrt 2.4</code> / <code>OpenWrt 5</code>.</td></tr>
@@ -851,6 +853,9 @@ apk add adguardhome
 
 uci set dhcp.@dnsmasq[0].port='54'
 uci set dhcp.@dnsmasq[0].cachesize='0'
+# REQUIRED: dnsmasq off :53 stops advertising a DHCPv4 DNS server (IPv4-only work laptops get none)
+uci -q del_list dhcp.lan.dhcp_option='6,192.168.1.1'
+uci add_list dhcp.lan.dhcp_option='6,192.168.1.1'
 uci commit dhcp
 /etc/init.d/dnsmasq restart
 

@@ -163,8 +163,14 @@ apk add adguardhome
 
 uci set dhcp.@dnsmasq[0].port='54'
 uci set dhcp.@dnsmasq[0].cachesize='0'
+# REQUIRED: once dnsmasq leaves port 53 it stops handing out a DNS server over
+# DHCPv4. IPv4-only clients (managed work laptops) then have NO DNS at all and
+# GlobalProtect hangs on "Finding the best available gateway". Advertise it:
+uci -q del_list dhcp.lan.dhcp_option='6,192.168.1.1'
+uci add_list dhcp.lan.dhcp_option='6,192.168.1.1'
 uci commit dhcp
 /etc/init.d/dnsmasq restart
+# Verify on a Windows client after reconnecting Wi-Fi: ipconfig /all -> "DNS Servers . . : 192.168.1.1"
 
 uci set adguardhome.config.memlimit='94371840'
 uci commit adguardhome
@@ -204,6 +210,11 @@ uci set firewall.dot_fwd.target="REJECT"
 
 uci commit firewall
 service firewall restart
+
+# Known issue: Deny-DoT can make Fire TV sticks report "No internet" (their connectivity
+# check uses DoT). If that happens, keep Intercept-DNS but disable Deny-DoT:
+#   uci set firewall.dot_fwd.enabled='0' && uci commit firewall && service firewall restart
+# Trade-off: apps/phones with their own DoT (Android Private DNS) can then bypass AdGuard.
 
 # Optional AdGuard UI tip (Filters -> Custom filtering rules):
 # Add these 3 lines to stop Apple iCloud Private Relay & Firefox DoH from bypassing AdGuard:

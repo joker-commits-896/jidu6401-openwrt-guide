@@ -311,6 +311,11 @@ if [ "$DO_ADGUARD" -eq 1 ]; then
 
   uci set dhcp.@dnsmasq[0].port='54'
   uci set dhcp.@dnsmasq[0].cachesize='0'
+  # dnsmasq off :53 stops advertising itself as the DHCPv4 DNS server, leaving
+  # IPv4-only clients (e.g. managed work laptops) with NO DNS -> GlobalProtect
+  # hangs on "Finding the best available gateway". Advertise the router explicitly.
+  uci -q del_list dhcp.lan.dhcp_option="6,$LAN_IP"
+  uci add_list dhcp.lan.dhcp_option="6,$LAN_IP"
   uci commit dhcp
   /etc/init.d/dnsmasq restart >/dev/null 2>&1
 

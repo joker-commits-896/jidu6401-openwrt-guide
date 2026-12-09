@@ -33,7 +33,8 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
   - **Observed:** `114 Mbps` on a 100 Mbps fiber plan (`1d 4h+` verified continuous uptime, `0` drops; multi-week soak ongoing) · **Waveform Bufferbloat Grade A (LAN) / A+ (Wi-Fi)** without SQM · **Clean `12V 2A+` PSU required** (`ramoops` is active; empty `/sys/fs/pstore/` after sudden resets indicates a sagging 12V power adapter or WED/WDT lockup)
 - **Network-Wide Ad Blocking & Failover:**
   - **AdGuard Home** (`90 MiB` Go memory cap, `4 MB` cache, `DNSSEC: ON`, `OISD Big` + `HaGeZi Pop-Up Ads`, `24h` logs)
-  - `fw4` Port `53` DNS Hijack + Port `853` DoT Block (catches hardcoded `8.8.8.8` and Android Private DNS)
+  - `fw4` Port `53` DNS Hijack + Port `853` DoT Block (catches hardcoded `8.8.8.8` and Android Private DNS). *If a Fire TV stick reports "No internet", disable only Deny-DoT (`uci set firewall.dot_fwd.enabled='0'`). It blocks the stick's DoT connectivity check.*
+  - **LAN DHCP advertises `6,192.168.1.1`:** with dnsmasq moved to `:54` it no longer hands out a DNS server over DHCPv4. IPv4-only clients (managed work laptops) would get **no DNS** and GlobalProtect hangs on *"Finding the best available gateway"* while working on a phone hotspot. Setting this DHCP option fixes it.
   - **Two-Strike `dns-watchdog`:** Waits `30s` on boot for blocklist loading, then tests `127.0.0.1:53` twice (5s apart) while WAN is up; restarts AdGuard (+`8s` grace) or fails over `dnsmasq` back to port `53` so household internet never drops
   - **Observed:** `95%` DNS adblock test score (pair with Firefox + uBlock Origin or Brave for cosmetic/same-domain ads)
 - **Remote VPN & 5G Ad-Blocking (`Tailscale` + LuCI UI):**
@@ -63,4 +64,8 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
 3. **DNS Watchdog Recovery:** Check `logread | grep dns-watchdog` occasionally. If failover ever triggers, restore AdGuard with:
    ```sh
    uci set dhcp.@dnsmasq[0].port='54' && uci commit dhcp && /etc/init.d/dnsmasq restart && /etc/init.d/adguardhome start
+   ```
+4. **Upgrading an existing install (before this fix):** if a work VPN only connects on a hotspot, add the missing DHCP DNS option, then reconnect the laptop's Wi-Fi:
+   ```sh
+   uci add_list dhcp.lan.dhcp_option='6,192.168.1.1' && uci commit dhcp && /etc/init.d/dnsmasq restart
    ```
