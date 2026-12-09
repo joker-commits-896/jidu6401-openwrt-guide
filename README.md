@@ -1,6 +1,6 @@
 # JioRouter AX6000 (JIDU6401 / JIDU6J01) — OpenWrt 25.12+ Setup Guide
 
-A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRouter AX6000 (`jiorouter,ax6000-jidu6j01` / MediaTek Filogic 830 `MT7986A`)**, complete with an illustrated 22-page PDF manual and sanitized copy-paste commands.
+A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRouter AX6000 (`jiorouter,ax6000-jidu6j01` / MediaTek Filogic 830 `MT7986A`)**, complete with an illustrated 23-page PDF manual and sanitized copy-paste commands.
 
 ![Cover](cover.jpg)
 
@@ -10,7 +10,7 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
 | :--- | :--- |
 | [`Install_JIDU6401.bat`](Install_JIDU6401.bat) + [`install.ps1`](install.ps1) | Windows 1-click launcher (auto-backups `Factory_mtd2.bin` + config to Desktop, uploads & runs `install.sh` over SSH) |
 | [`install.sh`](install.sh) | Standalone BusyBox `sh` guided installer for any `JIDU6401` / `JIDU6J01` on OpenWrt 25.12+ (handles HWNAT/WED choice, `irqbalance`, `net-led`, AdGuard API auto-config, Tailscale `--accept-dns=false` + LuCI UI, optional Omarchy + live HUD + Quick Panel RPCDs, Guest Wi-Fi, USB 2.0 storage/tethering) |
-| [`JIDU6401_OpenWrt_Setup_Guide.pdf`](JIDU6401_OpenWrt_Setup_Guide.pdf) | 22-page illustrated field manual with architecture, LED state, DNS failover diagrams, USB 2.0/NAS/DLNA/tethering, and live Omarchy UI screenshot |
+| [`JIDU6401_OpenWrt_Setup_Guide.pdf`](JIDU6401_OpenWrt_Setup_Guide.pdf) | 23-page illustrated field manual with architecture, LED state, DNS failover diagrams, USB 2.0/NAS/DLNA/tethering, and live Omarchy UI screenshot |
 | [`setup_commands.txt`](setup_commands.txt) | Sanitized, plain-text copy-paste commands (zero PDF formatting/ligature issues) |
 | [`omarchy_dashboard_clean.png`](omarchy_dashboard_clean.png) | Sanitized live screenshot of the frontend-only Omarchy (Everforest) UI on the JIDU6401 |
 | [`guide.html`](guide.html) | Printable HTML + inline SVG source for the PDF guide |
