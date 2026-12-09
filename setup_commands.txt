@@ -216,6 +216,11 @@ service firewall restart
 #   uci set firewall.dot_fwd.enabled='0' && uci commit firewall && service firewall restart
 # Trade-off: apps/phones with their own DoT (Android Private DNS) can then bypass AdGuard.
 
+# Troubleshooting helpers:
+#   List connected devices:        cat /tmp/dhcp.leases
+#   See what one device sends:     apk add tcpdump-mini && tcpdump -i br-lan -nn ether host AA:BB:CC:DD:EE:FF
+#   (No DNS queries or new connections from a device = it has no working DNS server.)
+
 # Optional AdGuard UI tip (Filters -> Custom filtering rules):
 # Add these 3 lines to stop Apple iCloud Private Relay & Firefox DoH from bypassing AdGuard:
 #   ||mask.icloud.com^

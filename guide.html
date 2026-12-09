@@ -286,7 +286,7 @@
 
   <div class="cover-footer">
     <span><strong>Device:</strong> jiorouter,ax6000-jidu6j01 · OpenWrt 25.12.6 (r33311-981c978eff, Kernel 6.12.112)</span>
-    <span><strong>Date:</strong> December 4, 2026</span>
+    <span><strong>Updated:</strong> December 10, 2026</span>
   </div>
 </div>
 
@@ -553,6 +553,8 @@
     <tr><td><strong>Emergency RAM &amp; Conntrack</strong></td><td><code>sysctl vm.min_free_kbytes</code></td><td><code>16384</code> (16 MB reserved) · UDP timeouts <code>120s / 180s</code></td></tr>
     <tr><td><strong>DNS Hijack Enforcement</strong></td><td><code>nslookup doubleclick.net 8.8.8.8</code> (PC)</td><td>Blocked to <strong><code>0.0.0.0</code> / <code>::</code></strong></td></tr>
     <tr><td><strong>Ad-Blocking &amp; Remote 5G</strong></td><td>Online DNS Test · Tailscale on 5G</td><td><strong>95%</strong> DNS block rate · Ads blocked on 5G · Watchdog active</td></tr>
+    <tr><td><strong>DHCP DNS for IPv4 Clients</strong></td><td><code>ipconfig /all</code> (Windows client) · <code>uci get dhcp.lan.dhcp_option</code></td><td>DNS Servers: <strong><code>192.168.1.1</code></strong> (IPv4) + router ULA (IPv6) · option <code>6,192.168.1.1</code></td></tr>
+    <tr><td><strong>Work VPN on Wi-Fi</strong></td><td>Palo Alto GlobalProtect (managed laptop)</td><td>Connects directly on Wi-Fi, no hotspot workaround needed</td></tr>
   </tbody>
 </table>
 
@@ -680,6 +682,8 @@
     <tr><td><strong>Restore AdGuard after failover</strong></td><td><code>uci set dhcp.@dnsmasq[0].port='54' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart &amp;&amp; /etc/init.d/adguardhome start</code></td></tr>
     <tr><td><strong>VPN stuck on &ldquo;Finding the best available gateway&rdquo; (works on hotspot)</strong></td><td>Client has no IPv4 DNS. Check <code>uci get dhcp.lan.dhcp_option</code> shows <code>6,192.168.1.1</code>; if not: <code>uci add_list dhcp.lan.dhcp_option='6,192.168.1.1' &amp;&amp; uci commit dhcp &amp;&amp; /etc/init.d/dnsmasq restart</code>, then reconnect the client&rsquo;s Wi-Fi.</td></tr>
     <tr><td><strong>Fire TV shows &ldquo;No internet&rdquo;</strong></td><td>Deny-DoT blocks its connectivity check: <code>uci set firewall.dot_fwd.enabled='0' &amp;&amp; uci commit firewall &amp;&amp; service firewall restart</code> (keeps <code>Intercept-DNS</code>).</td></tr>
+    <tr><td><strong>List connected devices</strong></td><td><code>cat /tmp/dhcp.leases</code> (expiry · MAC · IP · hostname)</td></tr>
+    <tr><td><strong>See what one device sends</strong></td><td><code>apk add tcpdump-mini</code>, then <code>tcpdump -i br-lan -nn ether host AA:BB:CC:DD:EE:FF</code> (Ctrl+C to stop). No DNS or new connections from a device means it has no working DNS server.</td></tr>
     <tr><td><strong>Check free space &amp; RAM</strong></td><td><code>df -h /overlay &amp;&amp; free -m</code></td></tr>
     <tr><td><strong>Unblock a broken app/site</strong></td><td>Open <code>http://192.168.1.1:8080</code> &rarr; <strong>Query Log</strong> &rarr; click <strong>Unblock</strong> on the blocked domain.</td></tr>
     <tr><td><strong>Rename Wi-Fi SSID / Password</strong></td><td>Open <code>http://192.168.1.1</code> &rarr; <strong>Network &rarr; Wireless</strong> &rarr; Edit <code>OpenWrt 2.4</code> / <code>OpenWrt 5</code>.</td></tr>
@@ -867,6 +871,7 @@ uci commit adguardhome
 # Step 2: Open http://192.168.1.1:3000 in browser:
 #   - Admin Web UI: All interfaces, Port 8080 | DNS Server: All interfaces, Port 53
 #   - DNS Settings: Parallel requests | [/lan/]127.0.0.1:54, 1.1.1.1, DoH Cloudflare &amp; Quad9
+#   - Bootstrap DNS: 1.1.1.1, 9.9.9.9 | Private reverse DNS: 127.0.0.1:54 (enabled)
 #   - Rate limit: 0 | DNSSEC: ON | Cache: 4194304 bytes (4 MB) | Optimistic caching: OFF
 #   - Logs: 24h | Stats: 7d | Lists: OISD Big + hagezi popupads.txt
 
