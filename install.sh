@@ -102,7 +102,12 @@ WED_VAL="N"
 ask_yn "Enable MediaTek WED Wi-Fi offload (wed_enable=Y)? (No/N recommended for 100-300 Mbps max stability)" "n" && WED_VAL="Y"
 
 DO_ADGUARD=0
-ask_yn "Install AdGuard Home (90 MiB cap) + Port 53 Hijack + DoT Block + Two-Strike Watchdog?" "y" && DO_ADGUARD=1
+ask_yn "Install AdGuard Home (90 MiB cap) + Port 53 Hijack + Two-Strike Watchdog?" "y" && DO_ADGUARD=1
+
+DO_DENY_DOT=0
+if [ "$DO_ADGUARD" -eq 1 ]; then
+  ask_yn "Also block DNS-over-TLS (port 853) on the LAN? Stops strict Private DNS bypassing AdGuard, but BREAKS Fire TV sticks (\"No internet\")." "n" && DO_DENY_DOT=1
+fi
 
 DO_TAILSCALE=0
 ask_yn "Install Tailscale VPN + luci-app-tailscale-community + 50 MiB memory cap?" "y" && DO_TAILSCALE=1
@@ -403,7 +408,7 @@ if [ "$DO_ADGUARD" -eq 1 ]; then
     c_ok "AdGuard Home API configuration pushed."
   fi
 
-  c_info "Applying Port 53 Hijack (Intercept-DNS) and Port 853 DoT Block (Deny-DoT)..."
+  c_info "Applying Port 53 Hijack (Intercept-DNS) and Port 853 DoT rule (Deny-DoT, enabled=$DO_DENY_DOT)..."
   uci -q del firewall.dns_int
   uci set firewall.dns_int="redirect"
   uci set firewall.dns_int.name="Intercept-DNS"
@@ -421,6 +426,8 @@ if [ "$DO_ADGUARD" -eq 1 ]; then
   uci set firewall.dot_fwd.dest="wan"
   uci set firewall.dot_fwd.dest_port="853"
   uci set firewall.dot_fwd.target="REJECT"
+  # Rule is always created so it can be toggled later in LuCI (Network -> Firewall -> Traffic Rules)
+  uci set firewall.dot_fwd.enabled="$DO_DENY_DOT"
   uci commit firewall
   service firewall restart >/dev/null 2>&1
 
