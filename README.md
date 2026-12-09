@@ -8,13 +8,32 @@ A hardened, hardware-offloaded, and memory-tuned OpenWrt setup guide for **JioRo
 
 | File | Description |
 | :--- | :--- |
-| [`Install_JIDU6401.bat`](Install_JIDU6401.bat) + [`install.ps1`](install.ps1) | Windows 1-click launcher (auto-backups `Factory_mtd2.bin` + config to Desktop, uploads & runs `install.sh` over SSH) |
 | [`install.sh`](install.sh) | Standalone BusyBox `sh` guided installer for any `JIDU6401` / `JIDU6J01` on OpenWrt 25.12+ (handles HWNAT/WED choice, `irqbalance`, `net-led`, AdGuard API auto-config, Tailscale `--accept-dns=false` + LuCI UI, optional Omarchy + live HUD + Quick Panel RPCDs, Guest Wi-Fi, USB 2.0 storage/tethering) |
 | [`JIDU6401_OpenWrt_Setup_Guide.pdf`](JIDU6401_OpenWrt_Setup_Guide.pdf) | 23-page illustrated field manual with architecture, LED state, DNS failover diagrams, USB 2.0/NAS/DLNA/tethering, and live Omarchy UI screenshot |
 | [`setup_commands.txt`](setup_commands.txt) | Sanitized, plain-text copy-paste commands (zero PDF formatting/ligature issues) |
 | [`omarchy_dashboard_clean.png`](omarchy_dashboard_clean.png) | Sanitized live screenshot of the frontend-only Omarchy (Everforest) UI on the JIDU6401 |
 | [`guide.html`](guide.html) | Printable HTML + inline SVG source for the PDF guide |
 | [`cover.jpg`](cover.jpg) | Cover illustration |
+
+---
+
+## Quick Start (Run `install.sh` from Windows, macOS or Linux)
+
+Run these from a PC on the router's LAN. Windows 10/11 has `ssh`/`scp` built in (PowerShell). You'll be asked for the router's root password.
+
+1. **Back up first** (factory EEPROM + current config):
+   ```sh
+   ssh root@192.168.1.1 "dd if=/dev/mtd2ro of=/tmp/Factory_mtd2.bin && sysupgrade -b /tmp/config_backup.tar.gz"
+   scp -O root@192.168.1.1:/tmp/Factory_mtd2.bin root@192.168.1.1:/tmp/config_backup.tar.gz .
+   ssh root@192.168.1.1 "rm /tmp/Factory_mtd2.bin /tmp/config_backup.tar.gz"
+   ```
+   Keep both files somewhere safe off the router. `Factory_mtd2.bin` holds the Wi-Fi calibration data and can't be regenerated.
+2. **Upload and run the installer.** It asks questions, so `-t` is required:
+   ```sh
+   scp -O install.sh root@192.168.1.1:/tmp/install.sh
+   ssh -t root@192.168.1.1 "sh /tmp/install.sh"
+   ```
+3. **Reconnect your devices' Wi-Fi** afterwards, so they pick up the new DHCP DNS setting.
 
 ---
 
